@@ -58,6 +58,9 @@ void main() {
     });
     await tester.pumpWidget(LvyuApp(
       askProfile: false,
+      // 此用例只验证目录评分徽标；把无关的阿游首页提醒延后，避免平台字体差异
+      // 让持续角色动画与 10 秒定时器在 pumpAndSettle 期间相互影响。
+      ayouHomeBubbleDelay: const Duration(hours: 1),
       repository: ContentRepository(
         loader: (String path) async => File(path).readAsStringSync(),
       ),
