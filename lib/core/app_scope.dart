@@ -766,6 +766,10 @@ class LearningController extends ChangeNotifier {
   FollowScoreRecord? lastFollowScoreFor(String scoreKey) =>
       _lastFollowScores[scoreKey];
 
+  /// 目录/列表外显用：优先最近一次跟读综合分，其次其他录音任务的历史最高分。
+  int? recordingScoreFor(String id) =>
+      _lastFollowScores[id]?.overall ?? _bestScores[id];
+
   void recordFollowScore(String mediaId, int score) {
     final int best = _bestScores[mediaId] ?? 0;
     if (score > best) {

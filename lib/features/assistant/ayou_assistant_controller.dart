@@ -37,7 +37,7 @@ class AyouAssistantController extends ChangeNotifier {
     DateTime Function()? clock,
     this.characterReminderProvider,
     this.longStudyAfter = ayouLongStudyAfter,
-    this.homeBubbleDelay = const Duration(milliseconds: 700),
+    this.homeBubbleDelay = const Duration(seconds: 10),
     this.stayHintDelay = const Duration(seconds: 45),
     this.wrongHintThreshold = 2,
   })  : _ai = aiService,
@@ -54,6 +54,17 @@ class AyouAssistantController extends ChangeNotifier {
 
   /// 回到主页后延迟多久弹主动提醒（测试可调短）。
   final Duration homeBubbleDelay;
+
+  /// 用户刚刚触摸／滚动／移动指针：首页还没弹出提醒时，把 10 秒空闲计时
+  /// 重新开始，只有真正停顿足够久才提醒。
+  void noteUserActivity() {
+    if (_disposed || !_homeVisible || _homeTimer == null) {
+      return;
+    }
+    _homeTimer?.cancel();
+    _homeTimer = null;
+    _scheduleHomeIfNeeded();
+  }
 
   /// 题目页无操作停留多久给提示（测试可调短）。
   final Duration stayHintDelay;
@@ -745,11 +756,24 @@ class AyouAssistantController extends ChangeNotifier {
       actionLabel = ayouL10n('打开通关图', 'Open journey', 'Buka peta misi');
     }
 
+    final L10nText shortMessage = pending.isEmpty
+        ? ayouL10n(
+            '今天的打卡都完成啦，点我一起看看下一步。',
+            'Today’s check-ins are done — tap to choose what’s next.',
+            'Daftar hari ini selesai — ketik untuk memilih langkah seterusnya.',
+          )
+        : ayouL10n(
+            '今天还剩 ${pending.length} 项打卡，点我一起挑下一步。',
+            '${pending.length} check-in(s) left today — tap to pick the next step.',
+            '${pending.length} daftar tinggal hari ini — ketik untuk pilih langkah seterusnya.',
+          );
+
     return AyouBubbleDraft(
       kind: AyouBubbleKind.home,
       key: key,
       title: ayouL10n('今日任务提醒', 'Today’s plan', 'Peringatan tugasan hari ini'),
       message: ayouL10n(zh, en, ms),
+      shortMessage: shortMessage,
       actionLabel: actionLabel,
       action: action,
     );

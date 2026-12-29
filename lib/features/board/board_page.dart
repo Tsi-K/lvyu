@@ -21,6 +21,7 @@ import '../../design/widgets/content_audience_tag.dart';
 import '../../design/widgets/purpose_note.dart';
 import '../../design/widgets/app_hover_scale.dart';
 import '../courses/scenario_browser_page.dart';
+import '../follow_read/follow_score_badge.dart';
 import 'course_module_chrome.dart';
 
 /// 板块页：一个板块 = 一组同类练习。
@@ -345,6 +346,7 @@ class _ExpressionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppPalette p = context.palette;
+    final int? score = context.learning.recordingScoreFor(item.id);
     return AppHoverScale(
       hoverScale: 1.008,
       pressedScale: 0.994,
@@ -387,7 +389,13 @@ class _ExpressionRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpace.sm),
-              AppTag(label: item.level, dense: true),
+              if (score != null)
+                FollowScoreBadge(
+                  key: ValueKey<String>('score.badge.${item.id}'),
+                  score: score,
+                )
+              else
+                AppTag(label: item.level, dense: true),
               const SizedBox(width: AppSpace.xxs),
               Icon(Icons.chevron_right_rounded, size: 18, color: p.inkMuted),
             ],
@@ -491,21 +499,29 @@ class _OralCard extends StatelessWidget {
                   letterSpacing: 1.2,
                 ),
               ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  ContentAudienceTag(
-                    audience: sorted[i].audience,
-                    roleId: sorted[i].roleId,
-                  ),
-                  const SizedBox(width: AppSpace.xs),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: context.palette.inkMuted,
-                  ),
-                ],
-              ),
+              trailing: context.learning.recordingScoreFor(sorted[i].id) != null
+                  ? FollowScoreBadge(
+                      key: ValueKey<String>(
+                        'score.badge.${sorted[i].id}',
+                      ),
+                      score: context.learning
+                          .recordingScoreFor(sorted[i].id)!,
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        ContentAudienceTag(
+                          audience: sorted[i].audience,
+                          roleId: sorted[i].roleId,
+                        ),
+                        const SizedBox(width: AppSpace.xs),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: context.palette.inkMuted,
+                        ),
+                      ],
+                    ),
               onTap: () => Routes.openOralTask(context, sorted[i]),
             ),
         ],

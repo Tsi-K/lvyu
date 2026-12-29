@@ -25,6 +25,7 @@ import '../../design/widgets/purpose_note.dart';
 import '../../design/widgets/section_header.dart';
 import '../../design/widgets/speech_playback_toggle.dart';
 import '../follow_read/follow_read_bar.dart';
+import '../follow_read/follow_score_badge.dart';
 import 'dialogue_visuals.dart';
 
 /// 通用详情页：表达 / 讲解稿 / 对话共用。
@@ -718,6 +719,8 @@ class _SentenceList extends StatelessWidget {
               ) {
                 final bool active = visual == SpeechPlaybackVisual.playing ||
                     visual == SpeechPlaybackVisual.paused;
+                final int? score =
+                    context.learning.recordingScoreFor(sentences[i].id);
                 return Tooltip(
                   message: speechPlaybackLabel(
                     context,
@@ -743,6 +746,16 @@ class _SentenceList extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
+                          if (score != null)
+                            Padding(
+                              padding: const EdgeInsets.only(left: AppSpace.xs),
+                              child: FollowScoreBadge(
+                                key: ValueKey<String>(
+                                  'score.badge.${sentences[i].id}',
+                                ),
+                                score: score,
+                              ),
+                            ),
                           Padding(
                             padding: const EdgeInsets.only(top: 3),
                             child: Text(
@@ -1245,12 +1258,25 @@ class _RelatedExpressions extends StatelessWidget {
           child: Column(
             children: <Widget>[
               for (final ContentItem e in related)
-                AppListTile(
-                  title: e.text.zh,
-                  subtitle: e.text.pinyin.isEmpty ? null : e.text.pinyin,
-                  showDivider: e != related.last,
-                  trailing: AppTag(label: e.level, dense: true),
-                  onTap: () => Routes.openExpression(context, e, replace: true),
+                Builder(
+                  builder: (BuildContext context) {
+                    final int? score =
+                        context.learning.recordingScoreFor(e.id);
+                    return AppListTile(
+                      title: e.text.zh,
+                      subtitle:
+                          e.text.pinyin.isEmpty ? null : e.text.pinyin,
+                      showDivider: e != related.last,
+                      trailing: score != null
+                          ? FollowScoreBadge(
+                              key: ValueKey<String>('score.badge.${e.id}'),
+                              score: score,
+                            )
+                          : AppTag(label: e.level, dense: true),
+                      onTap: () =>
+                          Routes.openExpression(context, e, replace: true),
+                    );
+                  },
                 ),
             ],
           ),

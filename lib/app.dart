@@ -62,6 +62,8 @@ class LvyuApp extends StatefulWidget {
     this.askProfile = true,
     this.aiService,
     this.assistantStore,
+    this.ayouHomeBubbleDelay,
+    this.ayouCompactBubble = true,
     this.updateManager,
     this.updateAvailability,
   });
@@ -101,6 +103,12 @@ class LvyuApp extends StatefulWidget {
 
   /// 测试可注入阿游助手存档（静默开关与聊天历史）；默认写本机偏好。
   final JsonStore? assistantStore;
+
+  /// 首页主动提醒的空闲等待，默认 10 秒；测试可注入较短时长。
+  final Duration? ayouHomeBubbleDelay;
+
+  /// 手机端默认只显示一行简洁气泡，点气泡进对话看详情；桌面保留完整气泡。
+  final bool ayouCompactBubble;
 
   /// 测试可注入应用级后台更新管理器；默认使用真实更新端点与平台桥。
   final BackgroundUpdateManager? updateManager;
@@ -165,6 +173,7 @@ class _LvyuAppState extends State<LvyuApp> with WidgetsBindingObserver {
     aiService: _aiService,
     academy: _academy,
     store: widget.assistantStore ?? const PrefsJsonStore('lvyu.assistant.v1'),
+    homeBubbleDelay: widget.ayouHomeBubbleDelay ?? const Duration(seconds: 10),
   );
   late final AyouNavigatorObserver _assistantObserver = AyouNavigatorObserver(
     _assistant,
@@ -386,6 +395,7 @@ class _LvyuAppState extends State<LvyuApp> with WidgetsBindingObserver {
             controller: _assistant,
             navigatorKey: _navigatorKey,
             onboardingHome: home is OnboardingPage,
+            compactBubble: widget.ayouCompactBubble,
             child: UpdateStatusOverlay(
               manager: _updateManager,
               navigatorKey: _navigatorKey,

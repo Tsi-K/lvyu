@@ -44,6 +44,7 @@ class AyouBubbleView extends StatelessWidget {
     this.maxWidth = 320,
     this.accentColor,
     this.highlight = false,
+    this.summaryOnly = false,
   });
 
   final AyouBubbleData bubble;
@@ -64,6 +65,9 @@ class AyouBubbleView extends StatelessWidget {
   final Color? accentColor;
   final bool highlight;
 
+  /// 手机主动提醒只显示一条短消息与关闭；点消息本身进对话看详情。
+  final bool summaryOnly;
+
   @override
   Widget build(BuildContext context) {
     final AppPalette p = context.palette;
@@ -75,6 +79,88 @@ class AyouBubbleView extends StatelessWidget {
     final String chatLabel =
         _bubbleText(context, '问阿游', 'Ask Ayou', 'Tanya Ayou');
     final bool hasAction = bubble.hasAction;
+
+    if (summaryOnly) {
+      final String message = bubble.shortMessage ?? bubble.message;
+      final Widget summary = Padding(
+        padding: EdgeInsets.fromLTRB(
+          14,
+          (tailUp ? tailHeight : 0) + 10,
+          2,
+          (tailUp ? 0 : tailHeight) + 10,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.only(top: 3, left: 2),
+              child: Icon(Icons.auto_awesome_rounded, size: 15, color: accent),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  message,
+                  key: const ValueKey<String>('ayou.bubble.message'),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.tt.bodyMedium?.copyWith(
+                    color: p.ink,
+                    height: 1.45,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+            _AyouBubbleIconButton(
+              key: const ValueKey<String>('ayou.bubble.close'),
+              icon: Icons.close_rounded,
+              tooltip: _bubbleText(
+                context,
+                '关闭提醒',
+                'Dismiss reminder',
+                'Tutup peringatan',
+              ),
+              onTap: onDismiss,
+            ),
+          ],
+        ),
+      );
+      return Semantics(
+        button: true,
+        label: message,
+        hint: _bubbleText(
+          context,
+          '点按打开阿游对话查看详情',
+          'Tap to open Ayou chat for details',
+          'Ketik untuk membuka sembang Ayou bagi butiran',
+        ),
+        child: GestureDetector(
+          key: const ValueKey<String>('ayou.bubble.summary'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onOpenChat,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: 220,
+              maxWidth: maxWidth,
+            ),
+            child: IntrinsicWidth(
+              child: CustomPaint(
+                painter: _AyouBubblePainter(
+                  fill: p.surfaceRaised,
+                  stroke: accentColor == null ? p.line : fade(accent, 0.58),
+                  shadows: AppShadow.of(context, level: 1),
+                  tailUp: tailUp,
+                  tailAlignment: tailAlignment,
+                ),
+                child: summary,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     final Widget content = Padding(
       padding: EdgeInsets.fromLTRB(

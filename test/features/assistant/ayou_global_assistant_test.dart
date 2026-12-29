@@ -69,9 +69,16 @@ class _FakeAiService extends AyouAiService {
   }
 }
 
-Widget _app({required AyouAiService ai}) => LvyuApp(
+Widget _app({
+  required AyouAiService ai,
+  Duration homeBubbleDelay = const Duration(milliseconds: 700),
+  bool compactBubble = false,
+}) =>
+    LvyuApp(
       askProfile: false,
       aiService: ai,
+      ayouHomeBubbleDelay: homeBubbleDelay,
+      ayouCompactBubble: compactBubble,
       repository: ContentRepository(
         loader: (String path) async => File(path).readAsStringSync(),
       ),
@@ -82,6 +89,8 @@ Future<void> _pumpApp(
   AyouAiService ai, {
   Size size = const Size(414, 896),
   Map<String, Object> extra = const <String, Object>{},
+  Duration homeBubbleDelay = const Duration(milliseconds: 700),
+  bool compactBubble = false,
 }) async {
   SharedPreferences.setMockInitialValues(<String, Object>{
     'lvyu.account.v1': _account,
@@ -92,7 +101,11 @@ Future<void> _pumpApp(
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(_app(ai: ai));
+  await tester.pumpWidget(_app(
+    ai: ai,
+    homeBubbleDelay: homeBubbleDelay,
+    compactBubble: compactBubble,
+  ));
   await tester.pumpAndSettle();
 }
 
@@ -464,6 +477,8 @@ void main() {
     // 不注入 aiService：LvyuApp 使用默认的端侧 AI 适配器（测试环境没有模型文件）。
     await tester.pumpWidget(LvyuApp(
       askProfile: false,
+      ayouHomeBubbleDelay: const Duration(milliseconds: 700),
+      ayouCompactBubble: false,
       repository: ContentRepository(
         loader: (String path) async => File(path).readAsStringSync(),
       ),
@@ -687,6 +702,59 @@ void main() {
       expect(tester.takeException(), isNull, reason: '$size 面板内无溢出');
       await _disposeApp(tester);
     }
+  });
+
+  testWidgets('手机首页停顿满10秒才提醒；触摸会重新计时，主动气泡只显示短消息并可点开对话', (
+    WidgetTester tester,
+  ) async {
+    final _FakeAiService fake = _FakeAiService();
+    addTearDown(fake.dispose);
+    await _pumpApp(
+      tester,
+      fake,
+      size: const Size(390, 844),
+      homeBubbleDelay: const Duration(seconds: 10),
+      compactBubble: true,
+    );
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byKey(_bubbleKey), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 9500));
+    await tester.pump();
+    expect(find.byKey(_bubbleKey), findsNothing,
+        reason: '刚进首页只过了9.5秒，不立即推荐');
+
+    // 用户轻触页面：空闲计时重新开始，而不是从进页那一刻算满10秒。
+    await tester.tap(find.text('你好，阿明'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 9500));
+    await tester.pump();
+    expect(find.byKey(_bubbleKey), findsNothing,
+        reason: '触摸后只过9.5秒仍不打扰');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    expect(find.byKey(_bubbleKey), findsOneWidget,
+        reason: '真正停顿满10秒才提醒');
+
+    // 手机主动气泡只留短消息和关闭；标题、静默、主行动和问阿游按钮都收起。
+    final Rect bubbleRect = tester.getRect(find.byKey(_bubbleKey));
+    expect(bubbleRect.height, lessThan(170),
+        reason: '手机气泡只占刚好容纳一句提醒的高度，不再铺半个屏幕');
+    final String shortText =
+        tester.widget<Text>(find.byKey(_bubbleMessageKey)).data ?? '';
+    expect(shortText, contains('打卡'));
+    expect(shortText.length, lessThan(36), reason: '主动气泡只显示短消息');
+    expect(find.byKey(_bubbleTitleKey), findsNothing);
+    expect(find.byKey(const ValueKey<String>('ayou.bubble.action')), findsNothing);
+    expect(find.byKey(const ValueKey<String>('ayou.bubble.chat')), findsNothing);
+    expect(find.byKey(const ValueKey<String>('ayou.bubble.mute')), findsNothing);
+    expect(find.byKey(const ValueKey<String>('ayou.bubble.close')), findsOneWidget);
+
+    // 点消息气泡本身进入完整对话查看详情。
+    await tester.tap(find.byKey(const ValueKey<String>('ayou.bubble.summary')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('ayou.panel')), findsOneWidget);
+    await _disposeApp(tester);
   });
 
 }

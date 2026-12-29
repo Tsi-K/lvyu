@@ -129,7 +129,9 @@ class UpgradeAnnouncementDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppPalette p = context.palette;
-    final double screenHeight = MediaQuery.sizeOf(context).height;
+    final Size screen = MediaQuery.sizeOf(context);
+    final double screenHeight = screen.height;
+    final bool mobile = screen.width < 600;
     final List<(IconData, String, String, Color)> cards =
         <(IconData, String, String, Color)>[
       (
@@ -168,8 +170,11 @@ class UpgradeAnnouncementDialog extends StatelessWidget {
         side: BorderSide(color: p.lineSoft),
       ),
       child: ConstrainedBox(
-        constraints:
-            BoxConstraints(maxWidth: 560, maxHeight: screenHeight * 0.9),
+        key: const ValueKey<String>('upgrade.sheet'),
+        constraints: BoxConstraints(
+          maxWidth: mobile ? 420 : 560,
+          maxHeight: screenHeight * (mobile ? 0.78 : 0.9),
+        ),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -178,7 +183,7 @@ class UpgradeAnnouncementDialog extends StatelessWidget {
               LayoutBuilder(
                 builder: (BuildContext context, BoxConstraints constraints) {
                   final double heroHeight =
-                      constraints.maxWidth >= 480 ? 172 : 118;
+                      mobile ? 96 : (constraints.maxWidth >= 480 ? 172 : 118);
                   return Container(
                     height: heroHeight,
                     decoration: const BoxDecoration(
@@ -223,7 +228,12 @@ class UpgradeAnnouncementDialog extends StatelessWidget {
                           cell: 30,
                         ),
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 18, 16, 16),
+                          padding: EdgeInsets.fromLTRB(
+                            mobile ? 16 : 24,
+                            mobile ? 12 : 18,
+                            16,
+                            mobile ? 12 : 16,
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisAlignment: MainAxisAlignment.end,
@@ -248,13 +258,18 @@ class UpgradeAnnouncementDialog extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 8),
+                              SizedBox(height: mobile ? 4 : 8),
                               Text(
-                                context.t('upgrade.title'),
-                                style: context.tt.titleLarge?.copyWith(
+                                context.t(mobile
+                                    ? 'upgrade.mobile.title'
+                                    : 'upgrade.title'),
+                                style: (mobile
+                                        ? context.tt.titleMedium
+                                        : context.tt.titleLarge)
+                                    ?.copyWith(
                                   color: const Color(0xFFFFF8EC),
                                   fontWeight: FontWeight.w700,
-                                  height: 1.3,
+                                  height: mobile ? 1.2 : 1.3,
                                   fontFamily: 'NotoSerifSC',
                                 ),
                               ),
@@ -281,31 +296,77 @@ class UpgradeAnnouncementDialog extends StatelessWidget {
                 },
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 18, 24, 20),
+                padding: mobile
+                    ? const EdgeInsets.fromLTRB(16, 12, 16, 16)
+                    : const EdgeInsets.fromLTRB(24, 18, 24, 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const NyonyaTileBand(height: 5),
-                    const SizedBox(height: 16),
-                    Text(
-                      context.t('upgrade.lead'),
-                      style: context.tt.bodyMedium?.copyWith(
-                        color: p.inkSecondary,
-                        height: 1.7,
+                    NyonyaTileBand(height: mobile ? 4 : 5),
+                    SizedBox(height: mobile ? 10 : 16),
+                    if (!mobile) ...<Widget>[
+                      Text(
+                        context.t('upgrade.lead'),
+                        style: context.tt.bodyMedium?.copyWith(
+                          color: p.inkSecondary,
+                          height: 1.7,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    for (int i = 0; i < cards.length; i++) ...<Widget>[
-                      _UpgradePoint(
-                        index: i + 1,
-                        icon: cards[i].$1,
-                        title: cards[i].$2,
-                        body: cards[i].$3,
-                        color: cards[i].$4,
-                      ),
-                      if (i < cards.length - 1) const SizedBox(height: 10),
-                    ],
-                    const SizedBox(height: 20),
+                      const SizedBox(height: 16),
+                      for (int i = 0; i < cards.length; i++) ...<Widget>[
+                        _UpgradePoint(
+                          index: i + 1,
+                          icon: cards[i].$1,
+                          title: cards[i].$2,
+                          body: cards[i].$3,
+                          color: cards[i].$4,
+                        ),
+                        if (i < cards.length - 1) const SizedBox(height: 10),
+                      ],
+                    ] else
+                      for (final (IconData icon, String key, Color color)
+                          in <(IconData, String, Color)>[
+                        (
+                          Icons.mic_none_rounded,
+                          'upgrade.mobile.score',
+                          p.primary,
+                        ),
+                        (
+                          Icons.chat_bubble_outline_rounded,
+                          'upgrade.mobile.ayou',
+                          p.clay,
+                        ),
+                        (
+                          Icons.article_outlined,
+                          'upgrade.mobile.simple',
+                          p.success,
+                        ),
+                      ]) ...<Widget>[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Padding(
+                                padding: const EdgeInsets.only(top: 1),
+                                child: Icon(icon, size: 19, color: color),
+                              ),
+                              const SizedBox(width: AppSpace.sm),
+                              Expanded(
+                                child: Text(
+                                  context.t(key),
+                                  style: context.tt.bodyMedium?.copyWith(
+                                    color: p.ink,
+                                    height: 1.45,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    SizedBox(height: mobile ? 10 : 20),
                     Wrap(
                       alignment: WrapAlignment.end,
                       crossAxisAlignment: WrapCrossAlignment.center,

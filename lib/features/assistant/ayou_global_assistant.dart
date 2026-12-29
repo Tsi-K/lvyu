@@ -34,6 +34,7 @@ class AyouGlobalAssistant extends StatefulWidget {
     required this.controller,
     required this.navigatorKey,
     required this.onboardingHome,
+    this.compactBubble = true,
     required this.child,
   });
 
@@ -42,6 +43,7 @@ class AyouGlobalAssistant extends StatefulWidget {
 
   /// 首次启动时 MaterialApp 的 home 是否是引导页（引导页上不显示阿游）。
   final bool onboardingHome;
+  final bool compactBubble;
   final Widget child;
 
   @override
@@ -616,6 +618,7 @@ class _AyouGlobalAssistantState extends State<AyouGlobalAssistant> {
                 tail: below ? AyouBubbleTail.up : AyouBubbleTail.down,
                 tailAlignment: tailAlignment,
                 maxWidth: bubbleWidth,
+                summaryOnly: widget.compactBubble && screen.width < 600,
               ),
             );
             if (below) {
@@ -779,7 +782,13 @@ class _AyouGlobalAssistantState extends State<AyouGlobalAssistant> {
         return Stack(
           fit: StackFit.expand,
           children: <Widget>[
-            widget.child,
+            Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (_) => widget.controller.noteUserActivity(),
+              onPointerMove: (_) => widget.controller.noteUserActivity(),
+              onPointerSignal: (_) => widget.controller.noteUserActivity(),
+              child: widget.child,
+            ),
             ...overlay,
           ],
         );

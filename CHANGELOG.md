@@ -1,5 +1,14 @@
 # 更新日志
 
+## v0.11.4 — 评分外显、阿游停顿、精简提示与 README 标准（2026-12-29）
+
+- **评分外显到目录**：新增`FollowScoreBadge`（麦克风+数字、primarySoft浅底、10px圆角、等宽数字）；`LearningController.recordingScoreFor(id)`优先返回最近跟读综合分，其次口语任务最高分。表达目录`_ExpressionRow`、导语句子列表`_SentenceList`、同类表达`_RelatedExpressions`、口语任务`_OralCard`、生词选择器词表均读取并显示`score.badge.<id>`；无记录/未出分不显示假分，徽标替换原来该位置的难度或岗位标签保持行宽，不影响点击。
+- **阿游提醒等真正空闲10秒**：`AyouAssistantController.homeBubbleDelay`默认由700ms改10s；`noteUserActivity()`在首页提醒未弹出时重置计时，Host用`Listener`监听down/move/signal（触摸、点击、拖动、滚动、指针移动均重新计时）。测试验证9.5s不弹、触摸后9.5s仍不弹、满10s才出现。
+- **手机阿游气泡简化**：`AyouBubbleView`新增`summaryOnly`，`AyouGlobalAssistant`窄屏启用；主动气泡只保留一行的短消息（首页草稿新增`shortMessage`，如“今天还剩3项打卡，点我一起挑下一步。”）与关闭，最多3行；去掉标题、静默、主行动与问阿游按钮。点消息气泡本身`onOpenChat`打开完整对话；桌面保留完整气泡。LvyuApp新增`ayouCompactBubble`与`ayouHomeBubbleDelay`供测试注入，生产默认10s/true。
+- **手机升级提示精简**：`UpgradeAnnouncementDialog`宽度<600使用紧凑版：封面96px、短标题“v0.11.4更新了什么”、无长导语、无四张详卡，只显示三条短亮点和底部查看说明/开始体验，弹窗最大高78%屏；桌面保留完整版。新增三语`upgrade.mobile.title/score/ayou/simple`，v0.11.4三语摘要/导语/四卡同步更新。
+- **README新标准**：新增`docs/README_STANDARD.md`；English/简体中文/Bahasa Melayu三份README由16–20KB长手册缩至一屏短文，只留可做什么、阿游陪伴、体感细节、下载与最少开发命令；架构、测试数字、内容统计、迁移与逐版细节留在CHANGELOG/docs。内容回归改成长度<6000字符、必含10秒与评分外显、不得出现Architecture/Testing章节。
+- **验证与版本**：新增`v0114_score_exposure_test`、扩展`ayou_global_assistant_test`（10秒/短气泡/点开对话）、更新`v098_home_and_upgrade_test`（手机弹窗高度<430px、短文案）与`release_site_content_test`README标准。全量744通过、1跳过、0失败，analyze无问题。`0.11.4+61`、`AppMeta.version=0.11.4`；`docs/release-notes-v0.11.4.md`与内置notes字节同步，正式release Web实拍存`docs/screenshots/release-v0114/`。
+
 ## v0.11.3 — 更新小浮窗、录音连续、评分可回看（2026-12-29）
 
 - **后台更新极简化**：重写 `UpdateStatusOverlay` 浮层路径，下载默认只在右下角显示48×48圆形进度环＋阶段图标，不再自动铺开、不再4.5秒自动收起、不再悬停或阶段变化强行展开。点按放大为约300px紧凑卡：一行当前状态、必要进度条、一个上下文操作（暂停/继续/重试/安装）；关闭按钮只把卡片缩回小浮窗，不调用cancel/dismiss、后台任务继续由`BackgroundUpdateManager`持有。移除隐藏后的恢复条和`BackgroundUpdateDialog`大段说明弹窗；顶栏更新图标仍可放大，小浮窗可拖动并持久化位置，工具条进度环照常实时更新。

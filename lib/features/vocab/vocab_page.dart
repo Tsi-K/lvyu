@@ -16,6 +16,7 @@ import '../../design/widgets/app_frame.dart';
 import '../../design/widgets/app_progress.dart';
 import '../../design/widgets/app_tag.dart';
 import '../follow_read/follow_read_bar.dart';
+import '../follow_read/follow_score_badge.dart';
 import 'vocab_l10n.dart';
 
 /// 生词页的三种使用场景。
@@ -1478,6 +1479,7 @@ class _VocabPickerSheetState extends State<_VocabPickerSheet> {
                           itemBuilder: (BuildContext context, int i) {
                             final Vocab v = list[i];
                             final bool saved = learning.isSaved(v.id);
+                            final int? score = learning.recordingScoreFor(v.id);
                             return InkWell(
                               key: ValueKey<String>('vocab.pick.${v.id}'),
                               onTap: saved
@@ -1518,6 +1520,15 @@ class _VocabPickerSheetState extends State<_VocabPickerSheet> {
                                         ],
                                       ),
                                     ),
+                                    if (score != null) ...<Widget>[
+                                      FollowScoreBadge(
+                                        key: ValueKey<String>(
+                                          'score.badge.${v.id}',
+                                        ),
+                                        score: score,
+                                      ),
+                                      const SizedBox(width: AppSpace.sm),
+                                    ],
                                     Icon(
                                       saved
                                           ? Icons.check_circle_rounded

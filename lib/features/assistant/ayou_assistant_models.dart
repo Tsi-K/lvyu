@@ -29,6 +29,7 @@ class AyouBubbleData {
   const AyouBubbleData({
     required this.title,
     required this.message,
+    this.shortMessage,
     this.actionLabel,
     this.action = AyouAssistantBubbleAction.none,
     this.showMute = true,
@@ -37,6 +38,8 @@ class AyouBubbleData {
 
   final String title;
   final String message;
+  /// 手机简洁气泡只显示这一句；为空时回退完整 message。
+  final String? shortMessage;
   final String? actionLabel;
   final AyouAssistantBubbleAction action;
 
@@ -54,6 +57,7 @@ class AyouBubbleData {
   AyouBubbleData copyWith({
     String? title,
     String? message,
+    String? shortMessage,
     String? actionLabel,
     AyouAssistantBubbleAction? action,
     bool? showMute,
@@ -62,6 +66,7 @@ class AyouBubbleData {
     return AyouBubbleData(
       title: title ?? this.title,
       message: message ?? this.message,
+      shortMessage: shortMessage ?? this.shortMessage,
       actionLabel: actionLabel ?? this.actionLabel,
       action: action ?? this.action,
       showMute: showMute ?? this.showMute,
@@ -156,6 +161,7 @@ class AyouBubbleDraft {
     required this.key,
     required this.title,
     required this.message,
+    this.shortMessage,
     this.actionLabel,
     this.action = AyouAssistantBubbleAction.none,
   });
@@ -164,6 +170,7 @@ class AyouBubbleDraft {
   final String key;
   final L10nText title;
   final L10nText message;
+  final L10nText? shortMessage;
   final L10nText? actionLabel;
   final AyouAssistantBubbleAction action;
 
@@ -171,6 +178,7 @@ class AyouBubbleDraft {
     return AyouBubbleData(
       title: title.of(language),
       message: message.of(language),
+      shortMessage: shortMessage?.of(language),
       actionLabel: actionLabel?.of(language),
       action: action,
     );
