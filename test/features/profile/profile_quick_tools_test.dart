@@ -101,9 +101,9 @@ BackgroundUpdateState _downloadState(
 }) {
   return BackgroundUpdateState(
     phase: phase,
-    version: '0.11.3',
-    tag: 'v0.11.3',
-    assetUrl: 'https://example.com/lvyu-android-0.11.3.apk',
+    version: '0.11.4',
+    tag: 'v0.11.4',
+    assetUrl: 'https://example.com/lvyu-android-0.11.4.apk',
     totalBytes: total,
     receivedBytes: received,
   );
@@ -120,7 +120,7 @@ void _seed(Map<String, Object> extra) {
   SharedPreferences.setMockInitialValues(<String, Object>{
     'lvyu.account.v1': _accountJson,
     'lvyu.onboarded.v1': true,
-    'lvyu.upgrade.lastAnnouncedVersion.v1': '0.11.2',
+    'lvyu.upgrade.lastAnnouncedVersion.v1': '0.11.3',
     'lvyu.guide.coachmark.v1.seen': true,
     'lvyu.guide.home.v1.seen': true,
     ...extra,
@@ -837,34 +837,35 @@ void main() {
         _FakeUpdateManager(_downloadState(BackgroundUpdatePhase.downloading));
     await _pumpProfile(tester, size: size, manager: manager);
 
-    // 其他常驻动画可能让 pumpAndSettle 走完 4.5s 的浮窗空闲自动收起计时；
-    // 若浮窗已按设计收成右下角迷你胶囊，先点一下把它展开回完整胶囊再断言。
-    final Finder collapsedMini =
-        find.byKey(const ValueKey<String>('update.bg.mini'));
-    if (collapsedMini.evaluate().isNotEmpty) {
-      await tester.tap(collapsedMini);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-    }
-    expect(
-        find.byKey(const ValueKey<String>('update.bg.pill')), findsOneWidget);
+    // 后台任务默认只显示右下角很小的进度浮窗，不自动铺开。
+    final Finder mini = find.byKey(const ValueKey<String>('update.bg.mini'));
+    expect(mini, findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('update.bg.pill')), findsNothing);
     expect(find.byKey(_kProgress), findsOneWidget);
     CircularProgressIndicator ring() =>
         tester.widget<CircularProgressIndicator>(find.byKey(_kProgress));
     expect(ring().value, closeTo(0.38, 0.001));
     SemanticsNode updateSemantics() =>
         tester.getSemantics(find.byKey(_kUpdate));
-    expect(updateSemantics().label, contains('正在后台下载 v0.11.3 · 38%'));
+    expect(updateSemantics().label, contains('正在后台下载 v0.11.4 · 38%'));
     expect(updateSemantics().hint, contains('恢复更新浮窗'));
     expect(find.byKey(_kBadge), findsNothing,
         reason: '下载进行中显示进度环，而不是「更新可用」小圆点');
 
-    // 关闭浮窗（只隐藏浮层）：恢复入口保留，工具条图标仍显示实时进度环。
+    // 点小浮窗放大成紧凑进度卡，不弹说明对话框。
+    await tester.tap(mini);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('update.bg.pill')),
+        findsOneWidget);
+    expect(find.text('正在下载 v0.11.4 · 38%'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+
+    // 关闭只缩回小浮窗：任务与工具条实时进度环都保留。
     await tester.tap(find.byKey(const ValueKey<String>('update.bg.hide')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('update.bg.pill')), findsNothing);
-    expect(find.byKey(const ValueKey<String>('update.bg.restore')),
-        findsOneWidget);
+    expect(mini, findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('update.bg.restore')), findsNothing);
     expect(find.byKey(_kProgress), findsOneWidget);
     expect(ring().value, closeTo(0.38, 0.001));
     expect(updateSemantics().label, contains('38%'));
@@ -883,10 +884,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(
-        find.byKey(const ValueKey<String>('update.bg.restore')), findsNothing);
-    expect(
         find.byKey(const ValueKey<String>('update.bg.pill')), findsOneWidget);
-    expect(find.text('正在后台下载 v0.11.3 · 64%'), findsWidgets);
+    expect(find.text('正在下载 v0.11.4 · 64%'), findsWidgets);
     expect(find.byType(UpdateDialog), findsNothing,
         reason: '后台任务进行中点击只恢复浮窗，不弹出检查更新对话框');
     expect(manager.pauseCalls, 0);
@@ -903,7 +902,7 @@ void main() {
     WidgetTester tester,
   ) async {
     const Size size = Size(390, 844);
-    final _FakeChecker checker = _FakeChecker(release: _release('0.11.3'));
+    final _FakeChecker checker = _FakeChecker(release: _release('0.11.4'));
     final _FakeUpdateManager manager = _FakeUpdateManager();
     final UpdateAvailabilityController availability =
         UpdateAvailabilityController(checker: checker);
@@ -920,7 +919,7 @@ void main() {
     expect(find.byKey(_kBadge), findsOneWidget, reason: '更新可用时图标右上角有小圆点');
     expect(find.byKey(_kProgress), findsNothing);
     final SemanticsNode node = tester.getSemantics(find.byKey(_kUpdate));
-    expect(node.label, contains('有可用更新 v0.11.3'), reason: '读屏不依赖颜色，直接读出有可用更新');
+    expect(node.label, contains('有可用更新 v0.11.4'), reason: '读屏不依赖颜色，直接读出有可用更新');
     expect(node.hint, contains('点击查看新版本'));
     expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
 
@@ -947,7 +946,7 @@ void main() {
         SettingsController(language: AppLanguage.zh);
     final LearningController learning = LearningController();
     final _FakeUpdateManager manager = _FakeUpdateManager();
-    final _FakeChecker checker = _FakeChecker(release: _release('0.11.2'));
+    final _FakeChecker checker = _FakeChecker(release: _release('0.11.3'));
     final UpdateAvailabilityController availability =
         UpdateAvailabilityController(checker: checker);
     addTearDown(() {
@@ -993,7 +992,7 @@ void main() {
     final _FakeUpdateManager manager = _FakeUpdateManager();
     final UpdateAvailabilityController availability =
         UpdateAvailabilityController(
-      checker: _FakeChecker(release: _release('0.11.2')),
+      checker: _FakeChecker(release: _release('0.11.3')),
     );
     addTearDown(() {
       settings.dispose();

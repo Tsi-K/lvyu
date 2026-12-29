@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lvyu/core/app_scope.dart';
@@ -101,7 +100,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  testWidgets('闲置自动收起成带进度的小状态；点击、悬停与阶段变化按需重新展开', (
+  testWidgets('后台更新默认只是一枚很小的进度浮窗；点开放大、关闭缩回且下载不中断', (
     WidgetTester tester,
   ) async {
     _useViewport(tester, const Size(390, 844));
@@ -111,103 +110,56 @@ void main() {
     await tester.pumpWidget(_host(manager, navKey));
     await tester.pump();
 
-    expect(_byKey('update.bg.pill'), findsOneWidget);
-    expect(_byKey('update.bg.mini'), findsNothing);
-    final Rect expanded = tester.getRect(_byKey('update.bg.pill'));
-
-    // 闲置 4.5s 后收成小状态，不再占住整条卡片。
-    await tester.pump(
-        UpdateStatusOverlay.idleDelay + const Duration(milliseconds: 100));
-    await tester.pump();
-    expect(_byKey('update.bg.pill'), findsNothing);
     expect(_byKey('update.bg.mini'), findsOneWidget);
-    expect(find.text('38%'), findsOneWidget);
+    expect(_byKey('update.bg.pill'), findsNothing,
+        reason: '后台下载默认只留很小的浮窗，不主动铺开大卡片');
     final Rect mini = tester.getRect(_byKey('update.bg.mini'));
-    expect(
-        mini.width * mini.height, lessThan(expanded.width * expanded.height));
+    expect(mini.width, lessThanOrEqualTo(52));
+    expect(mini.height, lessThanOrEqualTo(52));
     expect(mini.right, lessThanOrEqualTo(390));
     expect(mini.bottom, lessThanOrEqualTo(844));
     expect(find.text('LESSON CONTENT'), findsOneWidget);
+    expect(tester.getSemantics(_byKey('update.bg.mini')).label,
+        contains('正在后台下载 v0.10.2 · 38%'));
 
-    // 点击小状态展开完整浮窗。
+    // 点小浮窗才放大为紧凑控制卡；不再有长说明或大弹窗。
     await tester.tap(_byKey('update.bg.mini'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(_byKey('update.bg.pill'), findsOneWidget);
-    expect(find.text('正在后台下载 v0.10.2 · 38%'), findsOneWidget);
+    expect(_byKey('update.bg.mini'), findsNothing);
+    final Rect expanded = tester.getRect(_byKey('update.bg.pill'));
+    expect(expanded.width, lessThanOrEqualTo(320));
+    expect(expanded.height, lessThanOrEqualTo(170));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('正在下载 v0.10.2 · 38%'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('update.bg.progress')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('update.bg.action')),
+        findsOneWidget);
+    expect(find.textContaining('支持断点续传'), findsNothing,
+        reason: '下载框只说当前进度和必要操作，不再堆说明文字');
 
-    // 再次闲置收起后，下载阶段变化（暂停 → 继续）会自动展开。
-    await tester.pump(
-        UpdateStatusOverlay.idleDelay + const Duration(milliseconds: 100));
-    await tester.pump();
-    expect(_byKey('update.bg.mini'), findsOneWidget);
-    manager.emit(_state(BackgroundUpdatePhase.paused, received: 42000));
-    await tester.pump();
-    expect(_byKey('update.bg.pill'), findsOneWidget);
-    expect(find.text('更新下载已暂停 · 42%'), findsOneWidget);
-
-    // 悬停迷你状态也会展开。
-    await tester.pump(
-        UpdateStatusOverlay.idleDelay + const Duration(milliseconds: 100));
-    await tester.pump();
-    expect(_byKey('update.bg.mini'), findsOneWidget);
-    final TestGesture mouse =
-        await tester.createGesture(kind: PointerDeviceKind.mouse);
-    addTearDown(mouse.removePointer);
-    await mouse.addPointer(location: Offset.zero);
-    await mouse.moveTo(tester.getCenter(_byKey('update.bg.mini')));
-    await tester.pump();
-    expect(_byKey('update.bg.pill'), findsOneWidget);
-    await mouse.moveTo(const Offset(4, 4));
-    await tester.pump();
-
-    // 轮询进度（阶段不变）不会把用户收起的迷你状态反复弹开。
-    await tester.pump(
-        UpdateStatusOverlay.idleDelay + const Duration(milliseconds: 100));
-    await tester.pump();
-    expect(_byKey('update.bg.mini'), findsOneWidget);
-    manager.emit(_state(BackgroundUpdatePhase.paused, received: 50000));
-    await tester.pump();
-    expect(_byKey('update.bg.mini'), findsOneWidget);
-    expect(find.text('50%'), findsOneWidget);
-
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('关闭只隐藏浮窗不取消任务；右下角保留进度恢复入口，恢复后暂停/继续/重试/安装照常', (
-    WidgetTester tester,
-  ) async {
-    _useViewport(tester, const Size(390, 844));
-    final _FakeUpdateManager manager =
-        _FakeUpdateManager(_state(BackgroundUpdatePhase.downloading));
-    final GlobalKey<NavigatorState> navKey = GlobalKey<NavigatorState>();
-    await tester.pumpWidget(_host(manager, navKey));
-    await tester.pump();
-
+    // 关闭只缩回小浮窗，不取消也不清除下载任务。
     await tester.tap(_byKey('update.bg.hide'));
     await tester.pumpAndSettle();
     expect(_byKey('update.bg.pill'), findsNothing);
-    expect(_byKey('update.bg.mini'), findsNothing);
-    expect(_byKey('update.bg.restore'), findsOneWidget);
-    expect(manager.cancelCalls, 0, reason: '关闭浮窗不能取消下载');
-    expect(manager.dismissCalls, 0, reason: '关闭浮窗不能清掉任务');
-    expect(find.text('38%'), findsOneWidget, reason: '恢复入口继续显示进度');
-    final Rect restore = tester.getRect(_byKey('update.bg.restore'));
-    expect(restore.right, lessThanOrEqualTo(390));
-    expect(restore.bottom, lessThanOrEqualTo(844));
-    expect(restore.height, lessThan(64), reason: '恢复入口不遮挡内容');
+    expect(_byKey('update.bg.mini'), findsOneWidget);
+    expect(_byKey('update.bg.restore'), findsNothing);
+    expect(manager.cancelCalls, 0);
+    expect(manager.dismissCalls, 0);
 
-    // 隐藏期间任务阶段变化：恢复入口保留并更新进度，但不强行弹回。
+    // 收起期间进度继续更新，但不会自行弹回。
     manager.emit(_state(BackgroundUpdatePhase.downloading, received: 64000));
     await tester.pump();
     expect(_byKey('update.bg.pill'), findsNothing);
-    expect(_byKey('update.bg.restore'), findsOneWidget);
-    expect(find.text('64%'), findsOneWidget);
+    expect(_byKey('update.bg.mini'), findsOneWidget);
+    expect(tester.getSemantics(_byKey('update.bg.mini')).label,
+        contains('64%'));
 
-    // 重新打开后暂停、继续、重试、安装入口都还在且可用。
-    await tester.tap(_byKey('update.bg.restore'));
-    await tester.pump();
-    expect(_byKey('update.bg.pill'), findsOneWidget);
-    expect(find.text('正在后台下载 v0.10.2 · 64%'), findsOneWidget);
+    // 再次放大后仍能暂停、继续、重试、安装。
+    await tester.tap(_byKey('update.bg.mini'));
+    await tester.pumpAndSettle();
+    expect(find.text('正在下载 v0.10.2 · 64%'), findsOneWidget);
     await tester.tap(_byKey('update.bg.action'));
     await tester.pump();
     expect(manager.pauseCalls, 1);
@@ -230,80 +182,62 @@ void main() {
     await tester.pump();
     expect(manager.installCalls, 1);
 
-    // 任务结束后恢复入口随之消失。
     manager.emit(const BackgroundUpdateState());
     await tester.pump();
-    expect(_byKey('update.bg.restore'), findsNothing);
-    expect(_byKey('update.bg.pill'), findsNothing);
     expect(_byKey('update.bg.mini'), findsNothing);
+    expect(_byKey('update.bg.pill'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('可拖动：位置限制在安全区内、窄屏不越界，收起后仍在屏内，并写入本机记住位置', (
+  testWidgets('小浮窗可拖动、限制在屏内并记住位置；阶段变化不会强行展开或改变大小', (
     WidgetTester tester,
   ) async {
     _useViewport(tester, const Size(360, 640));
     final _FakeUpdateManager manager =
-        _FakeUpdateManager(_state(BackgroundUpdatePhase.paused));
+        _FakeUpdateManager(_state(BackgroundUpdatePhase.downloading));
     final GlobalKey<NavigatorState> navKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(_host(manager, navKey));
     await tester.pump();
-    final Rect before = tester.getRect(_byKey('update.bg.pill'));
-    expect(before.left, greaterThanOrEqualTo(16 - 0.5));
-    expect(before.right, lessThanOrEqualTo(360 - 92 + 0.5));
+    final Rect before = tester.getRect(_byKey('update.bg.mini'));
 
-    // 拖到右上方。
-    await tester.drag(_byKey('update.bg.pill'), const Offset(60, -260));
+    await tester.drag(_byKey('update.bg.mini'), const Offset(-80, -220));
     await tester.pumpAndSettle();
-    final Rect moved = tester.getRect(_byKey('update.bg.pill'));
-    expect(moved.left, greaterThan(before.left + 30));
+    final Rect moved = tester.getRect(_byKey('update.bg.mini'));
+    expect(moved.left, lessThan(before.left - 40));
     expect(moved.top, lessThan(before.top - 100));
     expect(moved.left, greaterThanOrEqualTo(16 - 0.5));
     expect(moved.top, greaterThanOrEqualTo(16 - 0.5));
-    expect(moved.right, lessThanOrEqualTo(360 - 16 + 0.5));
-    expect(moved.bottom, lessThanOrEqualTo(640 - 16 + 0.5));
 
-    // 尝试拖出屏幕右下角：仍被夹在安全区内。
-    await tester.drag(_byKey('update.bg.pill'), const Offset(900, 900));
+    await tester.drag(_byKey('update.bg.mini'), const Offset(900, 900));
     await tester.pumpAndSettle();
-    final Rect clamped = tester.getRect(_byKey('update.bg.pill'));
-    expect(clamped.left, greaterThanOrEqualTo(16 - 0.5));
-    expect(clamped.top, greaterThanOrEqualTo(16 - 0.5));
+    final Rect clamped = tester.getRect(_byKey('update.bg.mini'));
     expect(clamped.right, lessThanOrEqualTo(360 - 16 + 0.5));
     expect(clamped.bottom, lessThanOrEqualTo(640 - 16 + 0.5));
 
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final String? saved = prefs.getString(UpdateStatusOverlay.positionKey);
     expect(saved, isNotNull);
-    final Map<String, dynamic> stored =
-        jsonDecode(saved!) as Map<String, dynamic>;
+    final Map<String, dynamic> stored = jsonDecode(saved!) as Map<String, dynamic>;
     expect(stored['fx'], inInclusiveRange(0.0, 1.0));
     expect(stored['fy'], inInclusiveRange(0.0, 1.0));
-    expect(stored['fx'] as double, greaterThan(0.99), reason: '拖到右边缘后应记住靠右');
+    expect(stored['fx'] as double, greaterThan(0.99), reason: '拖到右下后应记住靠右');
 
-    // 闲置收起后迷你状态也留在屏内。
-    await tester.pump(
-        UpdateStatusOverlay.idleDelay + const Duration(milliseconds: 100));
+    manager.emit(_state(BackgroundUpdatePhase.paused, received: 64000));
     await tester.pump();
-    expect(_byKey('update.bg.mini'), findsOneWidget);
-    final Rect mini = tester.getRect(_byKey('update.bg.mini'));
-    expect(mini.left, greaterThanOrEqualTo(0));
-    expect(mini.top, greaterThanOrEqualTo(0));
-    expect(mini.right, lessThanOrEqualTo(360));
-    expect(mini.bottom, lessThanOrEqualTo(640));
+    expect(_byKey('update.bg.mini'), findsOneWidget,
+        reason: '阶段变化只更新小浮窗图标，不自行铺开');
+    expect(_byKey('update.bg.pill'), findsNothing);
 
-    // 重新挂载浮层：读取同一份位置存档，仍在右侧且不越界。
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     await tester.pumpWidget(_host(manager, GlobalKey<NavigatorState>()));
     await tester.pumpAndSettle();
-    expect(_byKey('update.bg.pill'), findsOneWidget);
-    final Rect restored = tester.getRect(_byKey('update.bg.pill'));
+    expect(_byKey('update.bg.mini'), findsOneWidget);
+    final Rect restored = tester.getRect(_byKey('update.bg.mini'));
     expect(restored.right, greaterThan(300));
     expect(restored.right, lessThanOrEqualTo(360 - 16 + 0.5));
     expect(restored.bottom, lessThanOrEqualTo(640 - 16 + 0.5));
     expect(tester.takeException(), isNull);
-
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

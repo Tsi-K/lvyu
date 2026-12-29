@@ -5,11 +5,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/app_language.dart';
 import '../../core/app_scope.dart';
 import '../../core/app_update_controller.dart';
 import '../../core/background_update_manager.dart';
 import '../../design/tokens.dart';
-import '../../design/travel_motifs.dart';
 
 /// 更新失败分类的三语说明，供更新弹窗与后台任务胶囊共用。
 String backgroundUpdateFailureText(
@@ -106,6 +106,74 @@ String backgroundUpdateSummary(
   }
 }
 
+/// 放大卡里只显示一行短状态；长说明留给读屏语义，不堆在界面上。
+String compactBackgroundUpdateStatus(
+  BuildContext context,
+  BackgroundUpdateState state,
+) {
+  final AppLanguage lang = context.language;
+  final String v = state.version.isEmpty ? '' : ' v${state.version}';
+  final String pct = '${state.percent}%';
+  switch (state.phase) {
+    case BackgroundUpdatePhase.downloading:
+      return switch (lang) {
+        AppLanguage.zh => '正在下载$v · $pct',
+        AppLanguage.en => 'Downloading$v · $pct',
+        AppLanguage.ms => 'Memuat turun$v · $pct',
+      };
+    case BackgroundUpdatePhase.paused:
+      return switch (lang) {
+        AppLanguage.zh => '已暂停 · $pct',
+        AppLanguage.en => 'Paused · $pct',
+        AppLanguage.ms => 'Dijeda · $pct',
+      };
+    case BackgroundUpdatePhase.verifying:
+      return switch (lang) {
+        AppLanguage.zh => '正在验证安装包',
+        AppLanguage.en => 'Verifying package',
+        AppLanguage.ms => 'Mengesahkan pakej',
+      };
+    case BackgroundUpdatePhase.ready:
+      return switch (lang) {
+        AppLanguage.zh => '可以安装$v',
+        AppLanguage.en => 'Ready to install$v',
+        AppLanguage.ms => 'Sedia dipasang$v',
+      };
+    case BackgroundUpdatePhase.installing:
+      return switch (lang) {
+        AppLanguage.zh => '正在安装',
+        AppLanguage.en => 'Installing',
+        AppLanguage.ms => 'Memasang',
+      };
+    case BackgroundUpdatePhase.waitingForPermission:
+      return switch (lang) {
+        AppLanguage.zh => '等待安装权限',
+        AppLanguage.en => 'Waiting for permission',
+        AppLanguage.ms => 'Menunggu kebenaran',
+      };
+    case BackgroundUpdatePhase.installPrompted:
+      return switch (lang) {
+        AppLanguage.zh => '安装器已打开',
+        AppLanguage.en => 'Installer opened',
+        AppLanguage.ms => 'Pemasang dibuka',
+      };
+    case BackgroundUpdatePhase.failed:
+      return switch (lang) {
+        AppLanguage.zh => '下载失败，可重试',
+        AppLanguage.en => 'Download failed — retry',
+        AppLanguage.ms => 'Muat turun gagal — cuba lagi',
+      };
+    case BackgroundUpdatePhase.cancelled:
+      return switch (lang) {
+        AppLanguage.zh => '更新已取消',
+        AppLanguage.en => 'Update cancelled',
+        AppLanguage.ms => 'Kemas kini dibatalkan',
+      };
+    case BackgroundUpdatePhase.idle:
+      return '';
+  }
+}
+
 Color _phaseColor(BuildContext context, BackgroundUpdatePhase phase) {
   final AppPalette p = context.palette;
   switch (phase) {
@@ -173,13 +241,12 @@ abstract final class UpdateOverlayController {
   }
 }
 
-/// 全应用浮层：后台更新浮窗。
+/// 全应用后台更新浮层：只有一个很小的进度浮窗。
 ///
-/// - 默认停在底部导航上方（窄屏让出阿游位置）/ 底部居中（宽屏）；
-/// - 可拖动到安全区内任意位置，归一化坐标写入本机偏好；
-/// - 闲置后自动收成带进度环的小状态，点击 / 悬停 / 阶段变化时重新展开；
-/// - 「关闭」只隐藏浮窗，下载任务仍由 [BackgroundUpdateManager] 继续，
-///   并在右下角保留带进度的恢复入口。
+/// - 下载时默认只占右下角 48×48：进度环 + 阶段图标，不铺开说明；
+/// - 点按才放大成约 300px 的紧凑控制卡：一行状态、进度条和必要操作；
+/// - 「关闭」只把控制卡缩回小浮窗，不取消、不暂停、不清除后台任务；
+/// - 可拖动并记住位置；不再自动展开、不再有闲置计时器或大段明细弹窗。
 class UpdateStatusOverlay extends StatefulWidget {
   const UpdateStatusOverlay({
     super.key,
@@ -190,13 +257,9 @@ class UpdateStatusOverlay extends StatefulWidget {
 
   final BackgroundUpdateManager manager;
 
-  /// 应用根 Navigator：本浮层在 MaterialApp.builder 中，位于 Navigator 之外，
-  /// 弹窗必须经根导航器的 Overlay 上下文打开，不能使用本层 context 调 showDialog。
+  /// 保留原有构造签名供应用根与测试注入；紧凑浮层本身不打开新路由。
   final GlobalKey<NavigatorState> navigatorKey;
   final Widget child;
-
-  /// 闲置多久后自动收起。
-  static const Duration idleDelay = Duration(milliseconds: 4500);
 
   /// 浮窗归一化位置（0~1）的持久化键；值形如 `{"fx":0.5,"fy":0.9}`。
   static const String positionKey = 'lvyu.update.overlay.v1';
@@ -206,12 +269,8 @@ class UpdateStatusOverlay extends StatefulWidget {
 }
 
 class _UpdateStatusOverlayState extends State<UpdateStatusOverlay> {
-  bool _hidden = false;
-  bool _expanded = true;
-  bool _hovering = false;
+  bool _expanded = false;
   bool _dragging = false;
-  Timer? _idleTimer;
-  BackgroundUpdatePhase? _lastPhase;
   bool _wasActive = false;
   double? _fx;
   double? _fy;
@@ -224,13 +283,10 @@ class _UpdateStatusOverlayState extends State<UpdateStatusOverlay> {
   @override
   void initState() {
     super.initState();
-    final BackgroundUpdateState state = manager.state;
-    _lastPhase = state.phase;
-    _wasActive = state.isActive;
+    _wasActive = manager.state.isActive;
     manager.addListener(_onManagerChanged);
     UpdateOverlayController.addRestoreListener(_onRestoreRequested);
     unawaited(_loadPosition());
-    _scheduleIdle();
   }
 
   @override
@@ -239,17 +295,13 @@ class _UpdateStatusOverlayState extends State<UpdateStatusOverlay> {
     if (!identical(oldWidget.manager, widget.manager)) {
       oldWidget.manager.removeListener(_onManagerChanged);
       widget.manager.addListener(_onManagerChanged);
-      _lastPhase = widget.manager.state.phase;
       _wasActive = widget.manager.state.isActive;
-      _hidden = false;
-      _expanded = true;
-      _scheduleIdle();
+      _expanded = false;
     }
   }
 
   @override
   void dispose() {
-    _idleTimer?.cancel();
     manager.removeListener(_onManagerChanged);
     UpdateOverlayController.removeRestoreListener(_onRestoreRequested);
     super.dispose();
@@ -301,107 +353,36 @@ class _UpdateStatusOverlayState extends State<UpdateStatusOverlay> {
     if (!mounted) {
       return;
     }
-    final BackgroundUpdateState state = manager.state;
-    final bool active = state.isActive;
-    bool dirty = false;
-    if (active && (!_wasActive || _lastPhase != state.phase)) {
-      _wasActive = true;
-      _lastPhase = state.phase;
-      // 阶段变化（开始 / 暂停 / 需要授权 / 就绪 / 失败等）按需展开；
-      // 用户点关闭后只更新恢复入口上的进度，不强行弹回。
-      if (!_hidden && !_expanded) {
-        _expanded = true;
-        dirty = true;
-      }
-    } else if (!active && _wasActive) {
-      _wasActive = false;
-      _lastPhase = state.phase;
-      _hidden = false;
-      _expanded = true;
-      dirty = true;
-    } else {
-      _lastPhase = state.phase;
-    }
-    if (!active) {
-      _idleTimer?.cancel();
-    } else if (!_hidden) {
-      _scheduleIdle();
-    }
-    if (dirty) {
-      setState(() {});
-    }
-  }
-
-  void _scheduleIdle() {
-    _idleTimer?.cancel();
-    if (_hidden ||
-        !_expanded ||
-        _hovering ||
-        _dragging ||
-        !manager.state.isActive) {
+    final bool active = manager.state.isActive;
+    if (active == _wasActive) {
       return;
     }
-    _idleTimer = Timer(UpdateStatusOverlay.idleDelay, () {
-      if (!mounted || _hidden || !_expanded || _hovering || _dragging) {
-        return;
-      }
-      setState(() => _expanded = false);
-    });
-  }
-
-  void _expand() {
-    _idleTimer?.cancel();
-    setState(() {
-      _hidden = false;
-      _expanded = true;
-    });
-    _scheduleIdle();
-  }
-
-  void _collapse() {
-    _idleTimer?.cancel();
+    _wasActive = active;
+    // 新任务总从小浮窗开始；任务结束收起，下次任务不会继承展开态。
     setState(() => _expanded = false);
   }
 
-  void _hide() {
-    _idleTimer?.cancel();
-    setState(() => _hidden = true);
+  void _expand() {
+    if (!manager.state.isActive) {
+      return;
+    }
+    setState(() => _expanded = true);
   }
 
-  void _restore() {
-    _idleTimer?.cancel();
-    setState(() {
-      _hidden = false;
-      _expanded = true;
-    });
-    _scheduleIdle();
+  void _collapse() {
+    setState(() => _expanded = false);
   }
 
-  /// 顶栏更新图标被点击：只恢复/展开浮窗，不改变后台任务阶段。
+  /// 顶栏更新图标被点击：只恢复/放大浮窗，不改变后台任务阶段。
   void _onRestoreRequested() {
     if (!mounted || !manager.state.isActive) {
       return;
     }
-    _restore();
-  }
-
-  void _onHoverChanged(bool hovering) {
-    if (_hovering == hovering) {
-      return;
-    }
-    _hovering = hovering;
-    if (hovering) {
-      _idleTimer?.cancel();
-      if (!_hidden && !_expanded) {
-        setState(() => _expanded = true);
-      }
-    } else {
-      _scheduleIdle();
-    }
+    _expand();
   }
 
   void _onPanStart(DragStartDetails details) {
-    if (_hidden) {
+    if (!manager.state.isActive) {
       return;
     }
     final RenderBox? box =
@@ -419,12 +400,11 @@ class _UpdateStatusOverlayState extends State<UpdateStatusOverlay> {
     _dragStartPx =
         Offset(_fx! * (freeX > 0 ? freeX : 0), _fy! * (freeY > 0 ? freeY : 0));
     _dragging = true;
-    _idleTimer?.cancel();
     setState(() {});
   }
 
   void _onPanUpdate(DragUpdateDetails details) {
-    if (_hidden || !_dragging) {
+    if (!_dragging) {
       return;
     }
     final RenderBox? box =
@@ -455,7 +435,6 @@ class _UpdateStatusOverlayState extends State<UpdateStatusOverlay> {
     }
     _dragging = false;
     unawaited(_savePosition());
-    _scheduleIdle();
     if (mounted) {
       setState(() {});
     }
@@ -485,30 +464,20 @@ class _UpdateStatusOverlayState extends State<UpdateStatusOverlay> {
                           BoxConstraints constraints,
                         ) {
                           final bool custom = _fx != null && _fy != null;
-                          Widget floating;
-                          if (_hidden) {
-                            floating = _UpdateRestoreChip(
-                              state: state,
-                              onRestore: _restore,
-                            );
-                          } else if (_expanded) {
-                            floating = _UpdateStatusPill(
-                              manager: manager,
-                              navigatorKey: widget.navigatorKey,
-                              state: state,
-                              onHide: _hide,
-                              onCollapse: _collapse,
-                            );
-                          } else {
-                            floating = _UpdateMiniPill(
-                              state: state,
-                              onExpand: _expand,
-                            );
-                          }
+                          final Widget floating = _expanded
+                              ? _UpdateStatusPill(
+                                  manager: manager,
+                                  state: state,
+                                  onClose: _collapse,
+                                )
+                              : _UpdateMiniBubble(
+                                  state: state,
+                                  onExpand: _expand,
+                                );
                           final double maxCardW = wide
-                              ? 540
-                              : math.max(180.0,
-                                  math.min(540.0, constraints.maxWidth - 76));
+                              ? 320
+                              : math.max(120.0,
+                                  math.min(320.0, constraints.maxWidth - 76));
                           final Widget bounded = ConstrainedBox(
                             constraints: BoxConstraints(maxWidth: maxCardW),
                             child: KeyedSubtree(
@@ -516,53 +485,33 @@ class _UpdateStatusOverlayState extends State<UpdateStatusOverlay> {
                               child: floating,
                             ),
                           );
-                          // 手势与悬停只覆盖浮窗自身，不能铺满全屏挡住下层弹窗。
                           final Widget interactive = MouseRegion(
-                            onEnter: (_) => _onHoverChanged(true),
-                            onExit: (_) => _onHoverChanged(false),
+                            cursor: _dragging
+                                ? SystemMouseCursors.grabbing
+                                : SystemMouseCursors.grab,
                             child: GestureDetector(
                               behavior: HitTestBehavior.translucent,
-                              onPanStart: _hidden ? null : _onPanStart,
-                              onPanUpdate: _hidden ? null : _onPanUpdate,
-                              onPanEnd: _hidden ? null : _onPanEnd,
+                              onPanStart: _onPanStart,
+                              onPanUpdate: _onPanUpdate,
+                              onPanEnd: _onPanEnd,
                               child: bounded,
                             ),
                           );
-                          final Widget positioned;
-                          if (_hidden || (!custom && !_expanded)) {
-                            // 收起后的迷你状态与恢复入口固定在右下角，不挡内容。
-                            positioned = Padding(
+                          if (!custom) {
+                            return Padding(
                               padding: EdgeInsets.only(
-                                bottom: wide ? 4 : 66,
+                                bottom: wide ? AppSpace.lg : 66,
                               ),
                               child: Align(
                                 alignment: Alignment.bottomRight,
                                 child: interactive,
                               ),
                             );
-                          } else if (!custom) {
-                            // 初始展开位置保持旧版布局：宽屏底部居中，
-                            // 窄屏让出右侧阿游与底部导航。
-                            positioned = Padding(
-                              padding: EdgeInsets.only(
-                                right: wide ? 0 : 76,
-                                bottom: wide ? 4 : 66,
-                              ),
-                              child: Align(
-                                alignment: Alignment.bottomCenter,
-                                child: interactive,
-                              ),
-                            );
-                          } else {
-                            positioned = Align(
-                              alignment: Alignment(
-                                _fx! * 2 - 1,
-                                _fy! * 2 - 1,
-                              ),
-                              child: interactive,
-                            );
                           }
-                          return positioned;
+                          return Align(
+                            alignment: Alignment(_fx! * 2 - 1, _fy! * 2 - 1),
+                            child: interactive,
+                          );
                         },
                       ),
                     ),
@@ -576,212 +525,110 @@ class _UpdateStatusOverlayState extends State<UpdateStatusOverlay> {
   }
 }
 
+/// 紧凑放大卡：一行当前状态、必要进度条和一个上下文操作，不再写说明段。
 class _UpdateStatusPill extends StatelessWidget {
   const _UpdateStatusPill({
     required this.manager,
-    required this.navigatorKey,
     required this.state,
-    required this.onHide,
-    required this.onCollapse,
+    required this.onClose,
   });
 
   final BackgroundUpdateManager manager;
-  final GlobalKey<NavigatorState> navigatorKey;
   final BackgroundUpdateState state;
-  final VoidCallback onHide;
-  final VoidCallback onCollapse;
-
-  void _openDetails() {
-    final NavigatorState? navigator = navigatorKey.currentState;
-    final BuildContext? overlayContext = navigator?.overlay?.context;
-    if (navigator == null || overlayContext == null) {
-      return;
-    }
-    // Overlay 是根 Navigator 的后代：showDialog 能从它找到 Navigator 并捕获主题。
-    unawaited(showDialog<void>(
-      context: overlayContext,
-      builder: (_) => BackgroundUpdateDialog(manager: manager),
-    ));
-  }
+  final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
     final AppPalette p = context.palette;
     final Color status = _phaseColor(context, state.phase);
-    final String summary = backgroundUpdateSummary(context, state);
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final bool compact = constraints.maxWidth < 300;
-        return Semantics(
-          container: true,
-          label: context.t('update.bg.title'),
-          child: Material(
-            key: const ValueKey<String>('update.bg.pill'),
-            color: p.surfaceRaised,
-            elevation: 8,
-            shadowColor: fade(p.shadow, 0.30),
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: _openDetails,
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(color: p.line),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(9, 8, 2, 8),
-                  child: Row(
-                    children: <Widget>[
-                      Container(
-                        width: 4,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          color: status,
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      if (!compact) ...<Widget>[
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: fade(status, 0.14),
-                            borderRadius: BorderRadius.circular(AppRadius.sm),
-                          ),
-                          child: Icon(_phaseIcon(state.phase),
-                              size: 19, color: status),
-                        ),
-                        const SizedBox(width: AppSpace.sm),
-                      ],
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: <Widget>[
-                            Semantics(
-                              liveRegion: state.phase !=
-                                      BackgroundUpdatePhase.downloading ||
-                                  state.percent % 10 == 0,
-                              child: Text(
-                                summary,
-                                key:
-                                    const ValueKey<String>('update.bg.summary'),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: context.tt.bodySmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: p.ink,
-                                  height: 1.35,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 5),
-                            if (state.phase ==
-                                    BackgroundUpdatePhase.downloading ||
-                                state.phase == BackgroundUpdatePhase.paused ||
-                                state.phase == BackgroundUpdatePhase.verifying)
-                              _MiniProgress(state: state, color: status),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      _PillAction(
-                          manager: manager, state: state, status: status),
-                      IconButton(
-                        key: const ValueKey<String>('update.bg.hide'),
-                        onPressed: onHide,
-                        icon: const Icon(Icons.close_rounded, size: 17),
-                        color: p.inkMuted,
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 32,
-                          minHeight: 36,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// 自动收起后的迷你状态：只保留阶段图标、进度环与百分比，不遮挡正文。
-class _UpdateMiniPill extends StatelessWidget {
-  const _UpdateMiniPill({required this.state, required this.onExpand});
-
-  final BackgroundUpdateState state;
-  final VoidCallback onExpand;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppPalette p = context.palette;
-    final Color status = _phaseColor(context, state.phase);
-    final double? progress = state.progress;
-    final String label = backgroundUpdateSummary(context, state);
-    return Semantics(
-      button: true,
-      container: true,
-      label: '${context.t('update.bg.title')} · $label',
-      hint: context.t('update.bg.expandHint'),
+    final String summary = compactBackgroundUpdateStatus(context, state);
+    final bool showBar = state.phase == BackgroundUpdatePhase.downloading ||
+        state.phase == BackgroundUpdatePhase.paused ||
+        state.phase == BackgroundUpdatePhase.verifying;
+    return SizedBox(
+      width: 300,
       child: Material(
-        key: const ValueKey<String>('update.bg.mini'),
+        key: const ValueKey<String>('update.bg.pill'),
         color: p.surfaceRaised,
-        elevation: 6,
-        shadowColor: fade(p.shadow, 0.28),
-        shape: StadiumBorder(
-          side: BorderSide(color: p.line),
-        ),
+        elevation: 2,
+        shadowColor: fade(p.shadow, p.isDark ? 0.28 : 0.18),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onExpand,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 6, 10, 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                SizedBox(
-                  width: 32,
-                  height: 32,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: <Widget>[
-                      Positioned.fill(
-                        child: CircularProgressIndicator(
-                          value: progress,
-                          strokeWidth: 3,
-                          backgroundColor: fade(status, 0.18),
-                          valueColor: AlwaysStoppedAnimation<Color>(status),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: p.lineSoft, width: AppStroke.hair),
+          ),
+          padding: const EdgeInsets.fromLTRB(14, 10, 6, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Icon(_phaseIcon(state.phase), size: 20, color: status),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Semantics(
+                      liveRegion: state.phase != BackgroundUpdatePhase.downloading ||
+                          state.percent % 10 == 0,
+                      child: Text(
+                        summary,
+                        key: const ValueKey<String>('update.bg.summary'),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.tt.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: p.ink,
+                          height: 1.3,
                         ),
                       ),
-                      Icon(_phaseIcon(state.phase), size: 15, color: status),
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: AppSpace.sm),
-                Text(
-                  progress != null
-                      ? '${state.percent}%'
-                      : context.t('update.bg.open'),
-                  key: const ValueKey<String>('update.bg.miniProgress'),
-                  style: context.tt.labelMedium?.copyWith(
-                    color: p.ink,
-                    fontWeight: FontWeight.w700,
+                  Semantics(
+                    button: true,
+                    label: context.t('update.bg.hide'),
+                    child: InkResponse(
+                      key: const ValueKey<String>('update.bg.hide'),
+                      onTap: onClose,
+                      radius: 18,
+                      containedInkWell: true,
+                      customBorder: const CircleBorder(),
+                      child: SizedBox(
+                        width: 36,
+                        height: 36,
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: p.inkMuted,
+                        ),
+                      ),
+                    ),
                   ),
+                ],
+              ),
+              if (showBar) ...<Widget>[
+                const SizedBox(height: AppSpace.sm),
+                Padding(
+                  padding: const EdgeInsets.only(right: AppSpace.sm),
+                  child: _MiniProgress(state: state, color: status),
                 ),
-                const SizedBox(width: 4),
-                Icon(Icons.keyboard_arrow_up_rounded,
-                    size: 17, color: p.inkMuted),
               ],
-            ),
+              const SizedBox(height: AppSpace.xs),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.only(right: AppSpace.xs),
+                    child: _PillAction(
+                      manager: manager,
+                      state: state,
+                      status: status,
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -789,12 +636,12 @@ class _UpdateMiniPill extends StatelessWidget {
   }
 }
 
-/// 关闭浮窗后保留在右下角的恢复入口：持续展示阶段图标、进度环与百分比。
-class _UpdateRestoreChip extends StatelessWidget {
-  const _UpdateRestoreChip({required this.state, required this.onRestore});
+/// 默认的小浮窗：只占 48×48，进度环包住阶段图标，不显示说明文字。
+class _UpdateMiniBubble extends StatelessWidget {
+  const _UpdateMiniBubble({required this.state, required this.onExpand});
 
   final BackgroundUpdateState state;
-  final VoidCallback onRestore;
+  final VoidCallback onExpand;
 
   @override
   Widget build(BuildContext context) {
@@ -806,54 +653,38 @@ class _UpdateRestoreChip extends StatelessWidget {
       button: true,
       container: true,
       label: '${context.t('update.bg.title')} · $summary',
-      hint: context.t('update.bg.restoreHint'),
+      hint: context.t('update.bg.expandHint'),
       child: Material(
-        key: const ValueKey<String>('update.bg.restore'),
+        key: const ValueKey<String>('update.bg.mini'),
         color: p.surfaceRaised,
-        elevation: 6,
-        shadowColor: fade(p.shadow, 0.28),
-        shape: StadiumBorder(
-          side: BorderSide(color: p.line),
-        ),
+        elevation: 2,
+        shadowColor: fade(p.shadow, p.isDark ? 0.28 : 0.18),
+        shape: CircleBorder(side: BorderSide(color: p.line)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: onRestore,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 6, 10, 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+          customBorder: const CircleBorder(),
+          onTap: onExpand,
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Stack(
+              alignment: Alignment.center,
               children: <Widget>[
-                SizedBox(
-                  width: 30,
-                  height: 30,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: <Widget>[
-                      Positioned.fill(
-                        child: CircularProgressIndicator(
-                          value: progress,
-                          strokeWidth: 3,
-                          backgroundColor: fade(status, 0.18),
-                          valueColor: AlwaysStoppedAnimation<Color>(status),
-                        ),
-                      ),
-                      Icon(_phaseIcon(state.phase), size: 14, color: status),
-                    ],
+                Positioned.fill(
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: CircularProgressIndicator(
+                      key: const ValueKey<String>('update.bg.miniProgress'),
+                      value: state.phase == BackgroundUpdatePhase.verifying
+                          ? null
+                          : progress,
+                      strokeWidth: 3,
+                      backgroundColor: fade(status, 0.18),
+                      valueColor: AlwaysStoppedAnimation<Color>(status),
+                    ),
                   ),
                 ),
-                const SizedBox(width: AppSpace.sm),
-                Text(
-                  progress != null
-                      ? '${state.percent}%'
-                      : context.t('update.bg.open'),
-                  key: const ValueKey<String>('update.bg.restoreProgress'),
-                  style: context.tt.labelMedium?.copyWith(
-                    color: p.ink,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Icon(Icons.open_in_full_rounded, size: 13, color: p.inkMuted),
+                Icon(_phaseIcon(state.phase), size: 17, color: status),
               ],
             ),
           ),
@@ -875,7 +706,7 @@ class _MiniProgress extends StatelessWidget {
     final double? value =
         state.phase == BackgroundUpdatePhase.verifying ? null : state.progress;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(99),
+      borderRadius: BorderRadius.circular(AppRadius.xs),
       child: LinearProgressIndicator(
         key: const ValueKey<String>('update.bg.progress'),
         value: value,
@@ -926,7 +757,6 @@ class _PillAction extends StatelessWidget {
         primary = false;
       case BackgroundUpdatePhase.failed:
         if (state.assetUrl.isEmpty) {
-          // 缺少资产地址时 retry() 无法恢复，改为收起提示，避免出现无响应按钮。
           label = context.t('update.bg.dismiss');
           action = () => unawaited(manager.dismiss());
         } else {
@@ -942,271 +772,40 @@ class _PillAction extends StatelessWidget {
         label = null;
     }
     if (label == null) {
-      return const SizedBox(width: 8);
+      return const SizedBox.shrink();
     }
-    return primary
-        ? FilledButton(
-            key: const ValueKey<String>('update.bg.action'),
-            onPressed: action,
-            style: FilledButton.styleFrom(
-              backgroundColor: status == p.success || status == p.primary
-                  ? p.primary
-                  : status,
-              foregroundColor: p.onPrimary,
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              minimumSize: const Size(0, 36),
-            ),
-            child: Text(label, maxLines: 1),
-          )
-        : OutlinedButton(
-            key: const ValueKey<String>('update.bg.action'),
-            onPressed: action,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: p.ink,
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              minimumSize: const Size(0, 36),
-            ),
-            child: Text(label, maxLines: 1),
-          );
-  }
-}
-
-/// 点击胶囊打开的后台任务明细与操作弹窗。
-class BackgroundUpdateDialog extends StatelessWidget {
-  const BackgroundUpdateDialog({super.key, required this.manager});
-
-  final BackgroundUpdateManager manager;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: manager,
-      builder: (BuildContext context, Widget? _) {
-        final BackgroundUpdateState state = manager.state;
-        final AppPalette p = context.palette;
-        final Color status = _phaseColor(context, state.phase);
-        final double? progress = state.phase == BackgroundUpdatePhase.verifying
-            ? null
-            : state.progress;
-        final bool canDismiss = !state.isBusy;
-        return AlertDialog(
-          key: const ValueKey<String>('update.bg.dialog'),
-          backgroundColor: p.surface,
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            side: BorderSide(color: p.lineSoft),
+    final Color background = primary
+        ? (status == p.success || status == p.primary ? p.primary : status)
+        : Colors.transparent;
+    final Color foreground = primary ? p.onPrimary : p.ink;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        key: const ValueKey<String>('update.bg.action'),
+        onTap: action,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: primary ? null : Border.all(color: p.line),
           ),
-          titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 4),
-          contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-          title: Row(
-            children: <Widget>[
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: fade(status, 0.14),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                child: Icon(_phaseIcon(state.phase), size: 21, color: status),
-              ),
-              const SizedBox(width: AppSpace.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(context.t('update.bg.title'),
-                        style: context.tt.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700)),
-                    if (state.version.isNotEmpty)
-                      Text('v${state.version}',
-                          style: context.tt.labelSmall
-                              ?.copyWith(color: p.inkMuted)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          content: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                const NyonyaTileBand(height: 6),
-                const SizedBox(height: AppSpace.lg),
-                if (state.phase == BackgroundUpdatePhase.downloading ||
-                    state.phase == BackgroundUpdatePhase.paused ||
-                    state.phase == BackgroundUpdatePhase.verifying ||
-                    state.phase == BackgroundUpdatePhase.installing ||
-                    state.phase == BackgroundUpdatePhase.ready ||
-                    state.phase == BackgroundUpdatePhase.waitingForPermission)
-                  LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 7,
-                    borderRadius: BorderRadius.circular(99),
-                    backgroundColor: p.surfaceMuted,
-                    valueColor: AlwaysStoppedAnimation<Color>(status),
-                  ),
-                if (state.phase != BackgroundUpdatePhase.installPrompted)
-                  const SizedBox(height: AppSpace.md),
-                Text(
-                  backgroundUpdateSummary(context, state),
-                  key: const ValueKey<String>('update.bg.dialogSummary'),
-                  style: context.tt.bodyMedium?.copyWith(
-                    color: state.phase == BackgroundUpdatePhase.failed
-                        ? p.danger
-                        : p.ink,
-                    height: 1.65,
-                  ),
-                ),
-                if (state.phase == BackgroundUpdatePhase.downloading ||
-                    state.phase == BackgroundUpdatePhase.paused) ...<Widget>[
-                  const SizedBox(height: AppSpace.sm),
-                  Text(
-                    '${updateMegabytes(state.receivedBytes)} / '
-                    '${state.totalBytes > 0 ? updateMegabytes(state.totalBytes) : '?'} MB',
-                    style: context.tt.labelSmall?.copyWith(color: p.inkMuted),
-                  ),
-                  const SizedBox(height: AppSpace.md),
-                  Text(
-                    context.t('update.bg.backgroundHint'),
-                    style: context.tt.bodySmall?.copyWith(
-                      color: p.inkSecondary,
-                      height: 1.6,
-                    ),
-                  ),
-                ],
-                if (state.phase == BackgroundUpdatePhase.paused ||
-                    state.phase == BackgroundUpdatePhase.failed) ...<Widget>[
-                  const SizedBox(height: AppSpace.sm),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Icon(Icons.info_outline_rounded,
-                          size: 15, color: p.inkMuted),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          context.t('update.bg.progressRules'),
-                          style: context.tt.labelSmall
-                              ?.copyWith(color: p.inkMuted, height: 1.5),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
+          child: Text(
+            label,
+            maxLines: 1,
+            style: context.tt.labelLarge?.copyWith(
+              color: foreground,
+              fontWeight: FontWeight.w600,
+              height: 1.2,
             ),
           ),
-          actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-          actions: _dialogActions(context, manager, state, canDismiss),
-        );
-      },
+        ),
+      ),
     );
-  }
-
-  List<Widget> _dialogActions(
-    BuildContext context,
-    BackgroundUpdateManager manager,
-    BackgroundUpdateState state,
-    bool canDismiss,
-  ) {
-    final List<Widget> actions = <Widget>[];
-    switch (state.phase) {
-      case BackgroundUpdatePhase.downloading:
-        actions.add(TextButton(
-          key: const ValueKey<String>('update.bg.cancelButton'),
-          onPressed: () => unawaited(manager.cancel()),
-          child: Text(context.t('update.bg.cancel')),
-        ));
-        actions.add(FilledButton(
-          key: const ValueKey<String>('update.bg.pauseButton'),
-          onPressed: () => unawaited(manager.pause()),
-          child: Text(context.t('update.bg.pause')),
-        ));
-      case BackgroundUpdatePhase.paused:
-        actions.add(TextButton(
-          key: const ValueKey<String>('update.bg.cancelButton'),
-          onPressed: () => unawaited(manager.cancel()),
-          child: Text(context.t('update.bg.cancel')),
-        ));
-        actions.add(FilledButton(
-          key: const ValueKey<String>('update.bg.resumeButton'),
-          onPressed: () => unawaited(manager.resume()),
-          child: Text(context.t('update.bg.resume')),
-        ));
-      case BackgroundUpdatePhase.failed:
-        actions.add(TextButton(
-          key: const ValueKey<String>('update.bg.dismissButton'),
-          onPressed: () {
-            unawaited(manager.dismiss());
-            Navigator.of(context).maybePop();
-          },
-          child: Text(context.t('update.bg.dismiss')),
-        ));
-        actions.add(FilledButton(
-          key: const ValueKey<String>('update.bg.retryButton'),
-          onPressed: () => unawaited(manager.retry()),
-          child: Text(context.t('update.bg.retry')),
-        ));
-      case BackgroundUpdatePhase.ready:
-        actions.add(TextButton(
-          key: const ValueKey<String>('update.bg.laterButton'),
-          onPressed: () => Navigator.of(context).maybePop(),
-          child: Text(context.t('update.bg.later')),
-        ));
-        actions.add(FilledButton(
-          key: const ValueKey<String>('update.bg.installButton'),
-          onPressed: () => unawaited(manager.install()),
-          child: Text(context.t('update.bg.install')),
-        ));
-      case BackgroundUpdatePhase.waitingForPermission:
-        actions.add(FilledButton(
-          key: const ValueKey<String>('update.bg.authorizeButton'),
-          onPressed: () => unawaited(manager.install()),
-          child: Text(context.t('update.bg.authorize')),
-        ));
-      case BackgroundUpdatePhase.installPrompted:
-        actions.add(FilledButton(
-          key: const ValueKey<String>('update.bg.doneButton'),
-          onPressed: () {
-            unawaited(manager.dismiss());
-            Navigator.of(context).maybePop();
-          },
-          child: Text(context.t('update.bg.dismiss')),
-        ));
-      case BackgroundUpdatePhase.verifying:
-      case BackgroundUpdatePhase.installing:
-        actions.add(Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
-            const SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-            const SizedBox(width: 8),
-            Text(context.t('update.bg.verifying')),
-          ]),
-        ));
-      case BackgroundUpdatePhase.cancelled:
-        actions.add(FilledButton(
-          key: const ValueKey<String>('update.bg.doneButton'),
-          onPressed: () {
-            unawaited(manager.dismiss());
-            Navigator.of(context).maybePop();
-          },
-          child: Text(context.t('update.bg.dismiss')),
-        ));
-      case BackgroundUpdatePhase.idle:
-        actions.add(FilledButton(
-          onPressed: () => Navigator.of(context).maybePop(),
-          child: Text(context.t('update.bg.dismiss')),
-        ));
-    }
-    return actions;
   }
 }

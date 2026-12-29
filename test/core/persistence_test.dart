@@ -23,7 +23,17 @@ void main() {
         at: DateTime(2026, 1, 1),
       ))
       ..recordFollowRead(seconds: 12, grade: 2)
-      ..recordFollowScore('exp.polite.01', 86);
+      ..recordFollowScore('exp.polite.01', 86)
+      ..recordFollowScoreRecord(
+        'gd.test.01',
+        FollowScoreRecord(
+          overall: 82,
+          content: 88,
+          fluency: 73,
+          tipKey: 'score.tip.good',
+          at: DateTime(2026, 1, 2, 3, 4),
+        ),
+      );
     await Future<void>.delayed(Duration.zero);
 
     final LearningController second = LearningController(store: store);
@@ -37,6 +47,12 @@ void main() {
     expect(second.recordedSeconds, 12);
     expect(second.followGradeCount(2), 1);
     expect(second.bestScoreFor('exp.polite.01'), 86);
+    final FollowScoreRecord? previous = second.lastFollowScoreFor('gd.test.01');
+    expect(previous?.overall, 82);
+    expect(previous?.content, 88);
+    expect(previous?.fluency, 73);
+    expect(previous?.tipKey, 'score.tip.good');
+    expect(previous?.at, DateTime(2026, 1, 2, 3, 4));
   });
 
   test('resetAll 清空全部学习记录（含最佳成绩）并写回存储', () async {
@@ -44,6 +60,16 @@ void main() {
     final LearningController c = LearningController(store: store)
       ..saveVocab('vocab.v001')
       ..recordFollowScore('exp.polite.01', 90)
+      ..recordFollowScoreRecord(
+        'gd.test.01',
+        FollowScoreRecord(
+          overall: 82,
+          content: 88,
+          fluency: 73,
+          tipKey: 'score.tip.good',
+          at: DateTime(2026, 1, 2, 3, 4),
+        ),
+      )
       ..markItemDone('exp.polite.01');
     await Future<void>.delayed(Duration.zero);
 
@@ -53,11 +79,13 @@ void main() {
     expect(c.savedVocabIds, isEmpty);
     expect(c.doneItems, isEmpty);
     expect(c.bestScoreFor('exp.polite.01'), isNull);
+    expect(c.lastFollowScoreFor('gd.test.01'), isNull);
 
     final LearningController again = LearningController(store: store);
     await again.load();
     expect(again.savedVocabIds, isEmpty);
     expect(again.bestScoreFor('exp.polite.01'), isNull);
+    expect(again.lastFollowScoreFor('gd.test.01'), isNull);
   });
 
   test('损坏的存档被忽略，不抛出异常', () async {

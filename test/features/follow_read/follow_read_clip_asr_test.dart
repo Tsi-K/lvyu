@@ -219,6 +219,77 @@ void main() {
     expect(find.textContaining('跟读 · 本机参考分'), findsOneWidget);
   });
 
+  testWidgets('跟读评分按句子保存：再次打开同一句先显示上一次综合分、两维分与时间', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const String target = '我们现在来到的是石油双塔';
+    const String mediaId = 'gd.review.01';
+    final FakeRecorder recorder = FakeRecorder(
+      clipBytes: _toneWav(1.2, 900),
+      clipDuration: const Duration(milliseconds: 1200),
+    );
+    final FakeClipRecognizer recognizer = FakeClipRecognizer(
+      reply: target,
+      transcribeDelay: const Duration(milliseconds: 20),
+    );
+    await tester.pumpWidget(wrap(
+      const FollowReadBar(
+        key: ValueKey<String>('first-visit'),
+        target: target,
+        mediaId: mediaId,
+      ),
+      recorder: recorder,
+      recognizer: recognizer,
+    ));
+    await tester.tap(find.text('跟读'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.text('停止'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey<String>('score.resultCard')), findsOneWidget);
+    final String overall =
+        tester.widget<Text>(find.byKey(const ValueKey<String>('score.mainValue'))).data!;
+    final FollowScoreRecord? stored = learning.lastFollowScoreFor(mediaId);
+    expect(stored, isNotNull, reason: '出分后立即按句子写入本机学习存档');
+    expect(stored!.overall, int.parse(overall));
+    expect(stored.content, isNotNull);
+    expect(stored.fluency, isNotNull);
+
+    // 模拟离开后第二次点开同一句：没有当前录音，但能先看到上一次成绩。
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await tester.pumpWidget(wrap(
+      const FollowReadBar(
+        key: ValueKey<String>('second-visit'),
+        target: target,
+        mediaId: mediaId,
+      ),
+      recorder: recorder,
+      recognizer: recognizer,
+    ));
+    await tester.pumpAndSettle();
+
+    final Finder previous =
+        find.byKey(const ValueKey<String>('follow.previousScore'));
+    expect(previous, findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('score.resultCard')), findsNothing,
+        reason: '上次记录不是本次成绩，不能冒充新录音的结果卡');
+    expect(
+      tester.widget<Text>(
+        find.byKey(const ValueKey<String>('follow.previous.overall')),
+      ).data,
+      overall,
+    );
+    expect(find.textContaining('读音对齐 ${stored.content}'), findsOneWidget);
+    expect(find.textContaining('流利节奏 ${stored.fluency}'), findsOneWidget);
+    expect(find.textContaining('上次评分'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('端侧模型未下载：本次不出分，只展示事实与下载指引，保留回放与失败说明',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(420, 1800);

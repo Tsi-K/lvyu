@@ -13,6 +13,7 @@ import '../../audio/scoring/follow_scorer.dart';
 import '../../content/content_models.dart';
 import '../../content/content_scope.dart';
 import '../../content/content_repository.dart';
+import '../../core/app_language.dart';
 import '../../core/app_scope.dart';
 import '../../design/tokens.dart';
 import '../../design/widgets/asr_status_line.dart';
@@ -499,19 +500,30 @@ class _FollowReadBarState extends State<FollowReadBar>
       if (!mounted || session != _session) {
         return;
       }
-      String? mediaId = widget.mediaId;
-      if (mediaId == null || mediaId.isEmpty) {
-        mediaId = _mediaIdFromContent(target);
-      }
+      final String? contentId = _contentIdFor(target);
+      final String? scoreKey = contentId ?? _textScoreKey(target);
       setState(() {
         _score = score;
         _scoring = false;
         _scoringFailed = false;
       });
       final int? overall = score.overall;
-      // 未出分不写成绩；只有已出分且能定位到内容 id 时才记录最高参考分。
-      if (score.isScored && overall != null && mediaId != null) {
-        context.learning.recordFollowScore(mediaId, overall);
+      // 未出分不写成绩；已出分时既维护内容 id 的历史最高分，也保存这一句
+      // 最近一次可回看的完整两维摘要（含时间），供下次打开同一句时回显。
+      if (score.isScored && overall != null && scoreKey != null) {
+        if (contentId != null) {
+          context.learning.recordFollowScore(contentId, overall);
+        }
+        context.learning.recordFollowScoreRecord(
+          scoreKey,
+          FollowScoreRecord(
+            overall: overall,
+            content: score.content!,
+            fluency: score.fluency!,
+            tipKey: score.tipKey,
+            at: DateTime.now(),
+          ),
+        );
       }
     } on Object {
       if (mounted && session == _session) {
@@ -536,6 +548,52 @@ class _FollowReadBarState extends State<FollowReadBar>
       }
     }
     return null;
+  }
+
+  String? _contentIdFor(String target) {
+    final String? explicit = widget.mediaId?.trim();
+    if (explicit != null && explicit.isNotEmpty) {
+      return explicit;
+    }
+    return _mediaIdFromContent(target.trim());
+  }
+
+  String? _textScoreKey(String target) {
+    final String normalized = target.trim().replaceAll(RegExp(r'\s+'), ' ');
+    return normalized.isEmpty ? null : 'text:$normalized';
+  }
+
+  String? _currentScoreKey() =>
+      _contentIdFor(widget.target) ?? _textScoreKey(widget.target);
+
+  String _previousWhen(DateTime value) {
+    final DateTime at = value.toLocal();
+    final DateTime now = DateTime.now();
+    final DateTime day = DateTime(at.year, at.month, at.day);
+    final DateTime today = DateTime(now.year, now.month, now.day);
+    final String time =
+        '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+    final int days = today.difference(day).inDays;
+    if (days == 0) {
+      return switch (context.language) {
+        AppLanguage.zh => '今天 $time',
+        AppLanguage.en => 'Today $time',
+        AppLanguage.ms => 'Hari ini $time',
+      };
+    }
+    if (days == 1) {
+      return switch (context.language) {
+        AppLanguage.zh => '昨天 $time',
+        AppLanguage.en => 'Yesterday $time',
+        AppLanguage.ms => 'Semalam $time',
+      };
+    }
+    final String date = switch (context.language) {
+      AppLanguage.zh => '${at.month}月${at.day}日',
+      AppLanguage.en => '${at.month}/${at.day}',
+      AppLanguage.ms => '${at.day}/${at.month}',
+    };
+    return '$date $time';
   }
 
   void _retryScore() {
@@ -599,6 +657,16 @@ class _FollowReadBarState extends State<FollowReadBar>
     final bool showDemo = widget.showDemo;
     final ClipRecognizer? clipAsr =
         _recognizer is ClipRecognizer ? _recognizer as ClipRecognizer : null;
+    final String? scoreKey = _currentScoreKey();
+    final FollowScoreRecord? previous =
+        scoreKey == null ? null : context.learning.lastFollowScoreFor(scoreKey);
+    final bool showPrevious = previous != null &&
+        !recording &&
+        !hasClip &&
+        !_scoring &&
+        _score == null &&
+        !_busy &&
+        !_startingSession;
 
     final SpeechPlayer? speech = _speech;
     final Widget demo = speech == null
@@ -686,6 +754,13 @@ class _FollowReadBarState extends State<FollowReadBar>
         )
       else if (showDemo)
         Align(alignment: Alignment.centerRight, child: demo),
+      if (showPrevious) ...<Widget>[
+        const SizedBox(height: AppSpace.sm),
+        _PreviousFollowScore(
+          record: previous,
+          when: _previousWhen(previous.at),
+        ),
+      ],
       const SizedBox(height: AppSpace.sm),
       if (_denied)
         Text(
@@ -856,6 +931,129 @@ class _FollowReadBarState extends State<FollowReadBar>
 ///
 /// 这里刻意不显示加载动画：识别可能在录音结束后才返回，动画会让界面
 /// 一直处于「正在进行」的紧张感里。状态用一句短文字说清楚就够了。
+/// 同一句上一次已出分的摘要：综合分、读音对齐、流利节奏与时间。
+///
+/// 这不是本次录音的评分卡；开始新录音、停止评分后它会隐藏，当前成绩由
+/// FollowResultCard 展示。只保存小量分数与时间，不保存原始音频。
+class _PreviousFollowScore extends StatelessWidget {
+  const _PreviousFollowScore({required this.record, required this.when});
+
+  final FollowScoreRecord record;
+  final String when;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette p = context.palette;
+    final TextStyle? meta = context.tt.labelSmall?.copyWith(
+      color: p.inkSecondary,
+      height: 1.4,
+    );
+    return Semantics(
+      container: true,
+      label: '${context.t('follow.previous.title')} $when · '
+          '${context.t('score.follow.content')} ${record.content} · '
+          '${context.t('score.follow.fluency')} ${record.fluency} · '
+          '${record.overall}/100',
+      child: Container(
+        key: const ValueKey<String>('follow.previousScore'),
+        padding: const EdgeInsets.all(AppSpace.md),
+        decoration: BoxDecoration(
+          color: p.surfaceMuted,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: p.lineSoft, width: AppStroke.hair),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            Icon(Icons.history_rounded, size: 19, color: p.primary),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Flexible(
+                        child: Text(
+                          context.t('follow.previous.title'),
+                          style: context.tt.labelMedium?.copyWith(
+                            color: p.ink,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpace.sm),
+                      Text(
+                        when,
+                        style: context.tt.labelSmall?.copyWith(
+                          color: p.inkMuted,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  Wrap(
+                    spacing: AppSpace.md,
+                    runSpacing: AppSpace.xs,
+                    children: <Widget>[
+                      Text(
+                        '${context.t('score.follow.content')} ${record.content}',
+                        style: meta,
+                      ),
+                      Text(
+                        '${context.t('score.follow.fluency')} ${record.fluency}',
+                        style: meta,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  Text(
+                    context.t('follow.previous.hint'),
+                    style: context.tt.labelSmall?.copyWith(
+                      color: p.inkMuted,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: <Widget>[
+                Text(
+                  '${record.overall}',
+                  key: const ValueKey<String>('follow.previous.overall'),
+                  style: context.tt.headlineSmall?.copyWith(
+                    color: p.primary,
+                    fontWeight: FontWeight.w700,
+                    height: 1.0,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '/100',
+                  textScaler: TextScaler.noScaling,
+                  style: context.tt.labelSmall?.copyWith(
+                    color: p.inkMuted,
+                    fontSize: 10.5,
+                    height: 1.0,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _AsrPanel extends StatelessWidget {
   const _AsrPanel({
     required this.transcript,

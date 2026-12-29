@@ -10,7 +10,6 @@ import 'package:lvyu/core/app_scope.dart';
 import 'package:lvyu/design/app_theme.dart';
 import 'package:lvyu/features/profile/upgrade_announcement.dart';
 import 'package:lvyu/features/profile/profile_page.dart';
-import 'package:lvyu/features/profile/update_status_pill.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const String _accountJson = '{"name":"阿明","city":"吉隆坡","level":"A1",'
@@ -49,7 +48,7 @@ Widget _gateHost(Widget child) {
 }
 
 void main() {
-  testWidgets('后台更新胶囊：窄屏给阿游留位，显示进度/暂停，可打开明细继续或取消', (
+  testWidgets('恢复的后台任务先收成很小浮窗：点开放大显示进度，关闭缩回且不丢任务', (
     WidgetTester tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -62,9 +61,9 @@ void main() {
       'lvyu.update.task.v1': jsonEncode(<String, Object>{
         'schema': 1,
         'phase': 'paused',
-        'version': '0.11.3',
-        'tag': 'v0.11.3',
-        'assetUrl': 'https://example.com/lvyu-android-0.11.3.apk',
+        'version': '0.11.4',
+        'tag': 'v0.11.4',
+        'assetUrl': 'https://example.com/lvyu-android-0.11.4.apk',
         'expectedSha256': '',
         'totalBytes': 100000,
         'receivedBytes': 38000,
@@ -77,30 +76,36 @@ void main() {
     // 注入后台更新管理器（真实网络为不可达地址，仅用于恢复后静态展示暂停态）。
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
+    final Finder mini = find.byKey(const ValueKey<String>('update.bg.mini'));
+    expect(mini, findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('update.bg.pill')), findsNothing);
+    final Rect bubble = tester.getRect(mini);
+    expect(bubble.width, lessThanOrEqualTo(52));
+    expect(bubble.height, lessThanOrEqualTo(52));
+    expect(bubble.right, lessThanOrEqualTo(430));
+    expect(_allText(tester), isNot(contains('支持断点续传')));
+    await tester.tap(mini);
+    await tester.pumpAndSettle();
     expect(
         find.byKey(const ValueKey<String>('update.bg.pill')), findsOneWidget);
-    expect(_allText(tester), contains('应用重新打开后已暂停'));
-    final Rect pill =
-        tester.getRect(find.byKey(const ValueKey<String>('update.bg.pill')));
-    expect(pill.right, lessThanOrEqualTo(430 - 92 + 1), reason: '窄屏右侧留出阿游位置');
-    await tester.tap(find.byKey(const ValueKey<String>('update.bg.pill')));
-    await tester.pumpAndSettle();
-    // 胶囊位于 MaterialApp.builder（Navigator 之外）；必须经根 Navigator 真正插入弹窗路由。
-    expect(find.byType(BackgroundUpdateDialog), findsOneWidget);
-    expect(
-        find.byKey(const ValueKey<String>('update.bg.dialog')), findsOneWidget);
-    expect(find.byKey(const ValueKey<String>('update.bg.resumeButton')),
+    expect(find.byType(AlertDialog), findsNothing,
+        reason: '放大只是紧凑控制卡，不再打开大段说明弹窗');
+    expect(find.byKey(const ValueKey<String>('update.bg.action')),
         findsOneWidget);
-    expect(_allText(tester), contains('支持断点续传；无法续传时会重新下载完整安装包'));
-    await tester
-        .tap(find.byKey(const ValueKey<String>('update.bg.cancelButton')));
+    expect(_allText(tester), contains('已暂停 · 38%'));
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(
+            find.byKey(const ValueKey<String>('update.bg.progress')),
+          )
+          .value,
+      closeTo(0.38, 0.001),
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('update.bg.hide')));
     await tester.pumpAndSettle();
-    expect(_allText(tester), contains('更新下载已取消，当前版本不受影响'));
-    await tester
-        .tap(find.byKey(const ValueKey<String>('update.bg.doneButton')));
-    await tester.pumpAndSettle();
-    expect(find.byType(BackgroundUpdateDialog), findsNothing);
     expect(find.byKey(const ValueKey<String>('update.bg.pill')), findsNothing);
+    expect(find.byKey(const ValueKey<String>('update.bg.mini')), findsOneWidget,
+        reason: '关闭只缩回小浮窗，暂停的后台任务仍保留');
     expect(tester.takeException(), isNull);
   });
 
@@ -122,11 +127,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.byKey(const ValueKey<String>('upgrade.dialog')), findsOneWidget);
-    expect(_allText(tester), contains('欢迎升级到旅语 Lvyu v0.11.2'));
-    expect(_allText(tester), contains('首页先减负：删掉重复说明，把三条路线收进一个有主次的面板'));
-    expect(_allText(tester), contains('形状各司其职：只有会移动的选中胶囊保留全圆角'));
-    expect(_allText(tester), contains('图标底降噪：不再给每个入口一块彩色圆角底和同色阴影'));
-    expect(_allText(tester), contains('阿游安静避让，细节更稳：小签不挡字，数字不跳位'));
+    expect(_allText(tester), contains('欢迎升级到旅语 Lvyu v0.11.3'));
+    expect(_allText(tester), contains('后台更新只剩小浮窗：点开放大，关闭缩回，下载继续'));
+    expect(_allText(tester), contains('安卓下拉通知栏不再断录：还在当前页面，就继续录'));
+    expect(_allText(tester), contains('跟读评分按句保存：第二次点开同一句，先看上次成绩'));
+    expect(_allText(tester), contains('三条改动都有边界：后台更新更轻，但不偷录、不伪造分数'));
     expect(_allText(tester), isNot(contains('v0.9.6 新增内容')));
     final SharedPreferences prefs = await SharedPreferences.getInstance();
 
@@ -140,7 +145,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('upgrade.dialog')), findsNothing);
     expect(find.text('HOME READY'), findsOneWidget);
-    expect(prefs.getString(UpgradeAnnouncementStore.key), '0.11.2');
+    expect(prefs.getString(UpgradeAnnouncementStore.key), '0.11.3');
     expect(await store.shouldAnnounce(), isFalse);
 
     // 再次启动同一个版本不再弹窗。
@@ -166,7 +171,7 @@ void main() {
     expect(find.byKey(const ValueKey<String>('upgrade.dialog')), findsNothing);
     expect(find.text('FRESH'), findsOneWidget);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(UpgradeAnnouncementStore.key), '0.11.2');
+    expect(prefs.getString(UpgradeAnnouncementStore.key), '0.11.3');
   });
 
   testWidgets('旧品牌键仍残留时，已公告过本版的存档不会重复弹窗', (
@@ -175,7 +180,7 @@ void main() {
     const String oldPrefix = 'lu' 'yu.';
     SharedPreferences.setMockInitialValues(<String, Object>{
       '${oldPrefix}onboarded.v1': true,
-      UpgradeAnnouncementStore.key: '0.11.2',
+      UpgradeAnnouncementStore.key: '0.11.3',
     });
     const UpgradeAnnouncementStore store = UpgradeAnnouncementStore();
     await tester.pumpWidget(_gateHost(const UpgradeAnnouncementGate(
@@ -200,7 +205,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.byKey(const ValueKey<String>('upgrade.dialog')), findsOneWidget);
-    expect(_allText(tester), contains('首页先减负：删掉重复说明，把三条路线收进一个有主次的面板'));
+    expect(_allText(tester), contains('后台更新只剩小浮窗：点开放大，关闭缩回，下载继续'));
     final Finder cta = find.byKey(const ValueKey<String>('upgrade.cta'));
     await tester.scrollUntilVisible(
       cta,
@@ -210,7 +215,7 @@ void main() {
     await tester.tap(cta);
     await tester.pumpAndSettle();
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(UpgradeAnnouncementStore.key), '0.11.2');
+    expect(prefs.getString(UpgradeAnnouncementStore.key), '0.11.3');
     expect(await store.shouldAnnounce(), isFalse);
   });
 
@@ -234,14 +239,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('update.whatsNewDialog')),
         findsOneWidget);
-    expect(_allText(tester), contains('旅语 Lvyu v0.11.2'));
-    expect(_allText(tester), contains('阿游'));
+    expect(_allText(tester), contains('旅语 Lvyu v0.11.3'));
+    expect(_allText(tester), contains('小浮窗'));
     expect(_allText(tester), isNot(contains('\uFFFD')));
     await tester.tap(find.byKey(const ValueKey<String>('update.whatsNewDone')));
     await tester.pumpAndSettle();
     expect(find.text('HOME READY'), findsOneWidget);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(UpgradeAnnouncementStore.key), '0.11.2');
+    expect(prefs.getString(UpgradeAnnouncementStore.key), '0.11.3');
     expect(tester.takeException(), isNull);
   });
 
@@ -271,7 +276,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('profile.aboutOrigin')), findsOneWidget);
     expect(find.text('更新说明'), findsOneWidget);
-    expect(find.textContaining('v0.11.2 · 首页层级与形状细节整理'), findsOneWidget);
+    expect(find.textContaining('v0.11.3 · 后台更新更轻、下拉通知栏不断录、跟读评分可回看'), findsOneWidget);
     expect(find.textContaining('v0.9.6 新增内容'), findsNothing);
     expect(find.byKey(const Key('profile.whatsNewTile')), findsNothing,
         reason: '更新说明入口按用户要求移到关于区块，不在账号与更新里重复');
@@ -279,8 +284,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('update.whatsNewDialog')),
         findsOneWidget);
-    expect(_allText(tester), contains('v0.11.2 · 完整更新说明'));
-    expect(_allText(tester), contains('旅语 Lvyu v0.11.2'));
+    expect(_allText(tester), contains('v0.11.3 · 完整更新说明'));
+    expect(_allText(tester), contains('旅语 Lvyu v0.11.3'));
     await tester.tap(find.byKey(const ValueKey<String>('update.whatsNewDone')));
     await tester.pumpAndSettle();
 

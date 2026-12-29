@@ -362,6 +362,56 @@ class SettingsController extends ChangeNotifier {
 /// * [mastered]：已收藏且已掌握，留在生词本里回看，但退出待学/到期队列。
 enum VocabStatus { uncollected, learning, mastered }
 
+/// 最近一次已经出分的跟读记录：按句子 id（或文本回退键）保存，供再次打开
+/// 同一句时回看。只含综合分、两维分、建议键与时间，不保存原始音频。
+@immutable
+class FollowScoreRecord {
+  const FollowScoreRecord({
+    required this.overall,
+    required this.content,
+    required this.fluency,
+    required this.tipKey,
+    required this.at,
+  });
+
+  final int overall;
+  final int content;
+  final int fluency;
+  final String tipKey;
+  final DateTime at;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'overall': overall,
+        'content': content,
+        'fluency': fluency,
+        'tipKey': tipKey,
+        'at': at.toIso8601String(),
+      };
+
+  static FollowScoreRecord? fromJson(Object? raw) {
+    if (raw is! Map) {
+      return null;
+    }
+    final Object? overall = raw['overall'];
+    final Object? content = raw['content'];
+    final Object? fluency = raw['fluency'];
+    final Object? atRaw = raw['at'];
+    final DateTime? at = atRaw is String ? DateTime.tryParse(atRaw) : null;
+    if (overall is! num || content is! num || fluency is! num || at == null) {
+      return null;
+    }
+    return FollowScoreRecord(
+      overall: overall.toInt(),
+      content: content.toInt(),
+      fluency: fluency.toInt(),
+      tipKey: raw['tipKey'] is String
+          ? raw['tipKey'] as String
+          : 'score.tip.good',
+      at: at,
+    );
+  }
+}
+
 /// 学习进度：任务完成、课程完成、生词收藏、小测成绩。
 class LearningController extends ChangeNotifier {
   LearningController({JsonStore? store}) : _store = store;
@@ -706,9 +756,15 @@ class LearningController extends ChangeNotifier {
   int followGradeCount(int grade) => _followGrades[grade] ?? 0;
 
   final Map<String, int> _bestScores = <String, int>{};
+  final Map<String, FollowScoreRecord> _lastFollowScores =
+      <String, FollowScoreRecord>{};
 
   /// 某句跟读的最高分（本机内存记录；只用来给已完成句打个标记）。
   int? bestScoreFor(String mediaId) => _bestScores[mediaId];
+
+  /// 同一句最近一次已出分的跟读记录；没有记录返回 null。
+  FollowScoreRecord? lastFollowScoreFor(String scoreKey) =>
+      _lastFollowScores[scoreKey];
 
   void recordFollowScore(String mediaId, int score) {
     final int best = _bestScores[mediaId] ?? 0;
@@ -717,6 +773,17 @@ class LearningController extends ChangeNotifier {
       notifyListeners();
       _persist();
     }
+  }
+
+  /// 保存最近一次跟读成绩；同一句再录会替换为更新的一次，不保存录音文件。
+  void recordFollowScoreRecord(String scoreKey, FollowScoreRecord record) {
+    final String key = scoreKey.trim();
+    if (key.isEmpty) {
+      return;
+    }
+    _lastFollowScores[key] = record;
+    notifyListeners();
+    _persist();
   }
 
   void recordFollowRead({int seconds = 0, int? grade}) {
@@ -740,6 +807,7 @@ class LearningController extends ChangeNotifier {
     _followReads = 0;
     _followGrades.clear();
     _bestScores.clear();
+    _lastFollowScores.clear();
     _practised.clear();
     _selfScores.clear();
     notifyListeners();
@@ -761,6 +829,7 @@ class LearningController extends ChangeNotifier {
     _followReads = 0;
     _followGrades.clear();
     _bestScores.clear();
+    _lastFollowScores.clear();
     _dailyMinutes.clear();
     _dailyActions.clear();
     notifyListeners();
@@ -796,6 +865,11 @@ class LearningController extends ChangeNotifier {
             '${e.key}': e.value,
         },
         'bestScores': _bestScores,
+        'lastFollowScores': <String, Object?>{
+          for (final MapEntry<String, FollowScoreRecord> e
+              in _lastFollowScores.entries)
+            e.key: e.value.toJson(),
+        },
         'dailyMinutes': _dailyMinutes,
         'dailyActions': _dailyActions,
       };
@@ -851,6 +925,16 @@ class LearningController extends ChangeNotifier {
       _bestScores
         ..clear()
         ..addAll(_intMap(map['bestScores']));
+      _lastFollowScores.clear();
+      final Object? lastScores = map['lastFollowScores'];
+      if (lastScores is Map) {
+        for (final MapEntry<dynamic, dynamic> e in lastScores.entries) {
+          final FollowScoreRecord? record = FollowScoreRecord.fromJson(e.value);
+          if (record != null) {
+            _lastFollowScores['${e.key}'] = record;
+          }
+        }
+      }
       _followGrades.clear();
       final Object? grades = map['followGrades'];
       if (grades is Map) {

@@ -216,12 +216,15 @@ class _LvyuAppState extends State<LvyuApp> with WidgetsBindingObserver {
       unawaited(_updateManager.onAppResumed());
       return;
     }
-    // 切到后台、锁屏、来电或任意失焦时立刻收声并停录音/识别，
-    // 避免离开页面后麦克风还一直开着（手机状态栏显示麦克风/通话占用）。
-    // 不打断「等待权限」中的启动：系统权限弹窗本身会让应用短暂失焦，
-    // 此时取消会让用户授权后仍录不上；真正进入后台时录音状态会由
-    // 页面释放、路由切换或再次切后台的录音态兜底收掉。
-    _stopActiveAudio();
+    // Android 下拉通知栏 / 控制中心、系统手势或权限弹窗只让 Activity 进入
+    // inactive，应用仍留在当前页面。此时必须让录音继续，不能把「失焦」
+    // 当作「离开」。真正隐藏到后台、暂停或 detached 时才收麦；路由切换
+    // 和页面 dispose 仍由 AudioRouteObserver / 录音组件兜底。
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _stopActiveAudio();
+    }
   }
 
   void _stopActiveAudio() {
