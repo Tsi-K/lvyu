@@ -312,37 +312,36 @@ void main() {
     );
   });
 
-  test('中英马 README 按 v0.11.4 标准精简：语言切换、项目来源、只留体感功能点与版本记录入口', () {
+  test('中英马 README 保留完整项目介绍、项目来源、架构与测试，不再罗列版本流水账', () {
     final Map<String, String> docs = <String, String>{
       'README.zh-CN.md': '华中科技大学《中文教材与教学资源》课程项目',
       'README.md': 'Huazhong University of Science and Technology',
       'README.ms.md': 'Universiti Sains dan Teknologi Huazhong',
-    };
-    final Map<String, String> scoreWords = <String, String>{
-      'README.zh-CN.md': '评分',
-      'README.md': 'score',
-      'README.ms.md': 'skor',
     };
     final Map<String, List<String>> otherLanguageLinks = <String, List<String>>{
       'README.zh-CN.md': <String>['README.md', 'README.ms.md'],
       'README.md': <String>['README.zh-CN.md', 'README.ms.md'],
       'README.ms.md': <String>['README.zh-CN.md', 'README.md'],
     };
+    final Map<String, List<String>> projectSections = <String, List<String>>{
+      'README.zh-CN.md': <String>['## 项目简介', '## 技术架构', '## 测试'],
+      'README.md': <String>['## Overview', '## Architecture', '## Testing'],
+      'README.ms.md': <String>['## Gambaran keseluruhan', '## Seni bina', '## Pengujian'],
+    };
     for (final MapEntry<String, String> entry in docs.entries) {
       final String text = File(entry.key).readAsStringSync();
       expect(text, contains(entry.value), reason: entry.key);
+      for (final String section in projectSections[entry.key]!) {
+        expect(text, contains(section),
+            reason: '${entry.key} 应保留项目说明，不按更新日志的方式精简：$section');
+      }
       for (final String link in otherLanguageLinks[entry.key]!) {
         expect(text, contains(link), reason: '${entry.key} 缺少语言切换 $link');
       }
       expect(text, contains('CHANGELOG.md'), reason: entry.key);
       expect(text, isNot(contains('马来亚大学')), reason: entry.key);
       expect(text, isNot(contains('v0.8.')), reason: '${entry.key} 不应包含旧版本流水账');
-      expect(text.length, lessThan(6000), reason: '${entry.key} 应是一屏可扫读的短文');
-      expect(text, contains('10'), reason: '${entry.key} 应写阿游停顿 10 秒的体感');
-      expect(text.toLowerCase(), contains(scoreWords[entry.key]!),
-          reason: '${entry.key} 应写评分外显');
-      expect(text, isNot(contains('## Architecture')), reason: '${entry.key} 不写架构细节');
-      expect(text, isNot(contains('## Testing')), reason: '${entry.key} 不写测试报告');
+      expect(text.length, lessThan(16000), reason: '${entry.key} 应保持精简');
     }
     expect(
       File('README.md').readAsStringSync(),
@@ -354,9 +353,6 @@ void main() {
       isFalse,
       reason: '英文已迁入主 README，避免两份英文正文漂移',
     );
-    expect(File('docs/README_STANDARD.md').existsSync(), isTrue);
-    expect(File('docs/README_STANDARD.md').readAsStringSync(),
-        contains('只写功能上增加了什么'));
   });
 
   test('发布说明只维护单语中文：v0.9.3 至 v0.9.7 不再保留英 / 马译文', () {
@@ -387,8 +383,8 @@ void main() {
     );
   });
 
-  test('v0.11.4 的「关于 / 升级公告」内置本版中文单语说明，原字节同步无乱码', () {
-    final File zh = File('docs/release-notes-v0.11.4.md');
+  test('v0.11.5 的用户更新说明只写功能，一页读完，内置原字节同步无乱码', () {
+    final File zh = File('docs/release-notes-v0.11.5.md');
     final File bundled = File('assets/release_notes/notes.md');
     expect(zh.existsSync(), isTrue, reason: zh.path);
     expect(bundled.existsSync(), isTrue, reason: bundled.path);
@@ -398,22 +394,33 @@ void main() {
       reason: '内置说明应按原字节同步，不经过有损转码',
     );
     final String text = zh.readAsStringSync();
-    expect(text.length, greaterThan(2000));
-    expect(text.startsWith('# 旅语 Lvyu v0.11.4'), isTrue);
-    expect(text, contains('0.11.4+61'));
-    expect(text, contains('目录'));
-    expect(text, contains('10 秒'));
+    expect(text.length, lessThan(900),
+        reason: '面向用户的更新说明应是一页功能清单，而不是工程技术长文');
+    expect(text.startsWith('# 旅语 Lvyu v0.11.5'), isTrue);
+    expect(text, contains('更新说明'));
+    expect(text, contains('检查更新'));
     expect(text, contains('README'));
-    expect(text, contains('评分'));
-    expect(text, contains('短标题'));
-    expect(text, contains('release-v0114'));
-    expect(text, contains('评分'));
+    expect(text, contains('更新后'));
+    expect(RegExp(r'^[-*] ', multiLine: true).allMatches(text).length,
+        lessThanOrEqualTo(5),
+        reason: '每版更新说明只保留少数几条功能亮点');
+    for (final String internalDetail in <String>[
+      'FollowScoreBadge',
+      'WidgetTester',
+      'pumpAndSettle',
+      'flutter analyze',
+      '744',
+      '`',
+    ]) {
+      expect(text, isNot(contains(internalDetail)),
+          reason: '用户更新说明只描述功能，不写实现、测试或内部名称');
+    }
     expect(text.contains('\uFFFD'), isFalse, reason: '发布说明不能含替换字符造成的乱码');
-    expect(File('docs/release-notes-v0.11.4.en.md').existsSync(), isFalse);
-    expect(File('docs/release-notes-v0.11.4.ms.md').existsSync(), isFalse);
-    expect(File('docs/release-notes-v0.11.3.md').existsSync(), isTrue,
+    expect(File('docs/release-notes-v0.11.5.en.md').existsSync(), isFalse);
+    expect(File('docs/release-notes-v0.11.5.ms.md').existsSync(), isFalse);
+    expect(File('docs/release-notes-v0.11.4.md').existsSync(), isTrue,
         reason: '上一版发布说明保留为历史记录');
-    expect(File('docs/release-notes-v0.11.2.md').existsSync(), isTrue);
+    expect(File('docs/release-notes-v0.11.3.md').existsSync(), isTrue);
   });
 
   test('发布工作流直接读取单语中文说明；README 与下载页继续保留三语', () {

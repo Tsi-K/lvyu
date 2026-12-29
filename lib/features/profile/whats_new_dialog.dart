@@ -10,7 +10,7 @@ import '../../core/app_scope.dart';
 import '../../design/tokens.dart';
 import 'release_notes_view.dart';
 
-/// 读取随安装包内置的完整更新说明。
+/// 读取随安装包内置的本版更新说明。
 ///
 /// 必须显式按 UTF-8 严格解码：任何非法字节都直接报错重试，绝不使用带替换
 /// 字符的宽松解码或平台默认编码，避免中文发布说明在弹窗里变成乱码。
@@ -32,11 +32,11 @@ Future<String> loadBundledReleaseNotes({
   return text;
 }
 
-/// 「更新内容」弹窗：离线展示当前版本的完整发布说明。
+/// 「更新内容」弹窗：离线展示当前版本的精简功能说明。
 ///
 /// 与更新检查共用 [ReleaseNotesView] 的 Markdown 排版和内部滚动，但内容来自
 /// 安装包内置资源，不依赖 GitHub 是否可访问；也可以注入远端正文（更新检查
-/// 已拿到新版说明时）来完整阅读。
+/// 已拿到新版说明时）来查看。
 class WhatsNewDialog extends StatefulWidget {
   const WhatsNewDialog({
     super.key,

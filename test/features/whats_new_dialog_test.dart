@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -132,7 +133,7 @@ void main() {
       ),
       findsWidgets,
     );
-    expect(find.textContaining('v0.9.7 · 完整更新说明'), findsOneWidget);
+    expect(find.textContaining('v0.9.7 · 更新说明'), findsOneWidget);
     expect(_allText(tester), contains('条目 1'));
     expect(_allText(tester), isNot(contains('\uFFFD')));
     expect(_allText(tester), isNot(contains('**')));
@@ -252,7 +253,7 @@ Long English update details with **bold** text.
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('内置发布说明可被弹窗真正读取：完整可滚动正文与离线提示', (
+  testWidgets('内置发布说明在手机上是一页功能清单，不需要下滑就能读完', (
     WidgetTester tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -275,20 +276,78 @@ Long English update details with **bold** text.
         find.byKey(const ValueKey<String>('update.whatsNewScroll'));
     expect(scroll, findsOneWidget);
     final String visible = _allText(tester);
-    expect(visible, contains('旅语 Lvyu v0.11.4'));
-    expect(visible, contains('目录'));
-    expect(visible, contains('阿游'));
-    expect(find.textContaining('v0.11.4'), findsWidgets);
-    // 只需要读到开头与内置提示；不可出现错误页或替换字符。
+    expect(visible, contains('旅语 Lvyu v0.11.5'));
+    expect(visible, contains('README'));
+    expect(visible, contains('更新说明'));
+    expect(find.textContaining('v0.11.5'), findsWidgets);
+    // 一页功能清单应直接读完；不可出现错误页、替换字符或需要滚动的长文。
     expect(find.byKey(const ValueKey<String>('update.whatsNewRetry')),
         findsNothing);
     expect(visible, isNot(contains('\uFFFD')));
+    expect(visible, isNot(contains('FollowScoreBadge')));
     final SingleChildScrollView view =
         tester.widget<SingleChildScrollView>(scroll);
-    expect(view.controller!.position.maxScrollExtent, greaterThan(0));
-    await tester.drag(scroll, const Offset(0, -300));
+    expect(view.controller!.position.maxScrollExtent, 0,
+        reason: '手机上一页就能读完，不需要在更新说明里一直往下滑');
+    expect(view.controller!.offset, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('检查更新时直接显示新版功能摘要，手机弹窗内无需滚动', (
+    WidgetTester tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    final String notes =
+        File('assets/release_notes/notes.md').readAsStringSync();
+    final UpdateChecker checker = UpdateChecker(
+      currentVersion: '0.11.5',
+      client: MockClient((http.Request request) async {
+        return http.Response.bytes(
+          utf8.encode(jsonEncode(<String, Object?>{
+            'tag_name': 'v0.11.5',
+            'html_url': 'https://github.com/Tsi-K/lvyu/releases/tag/v0.11.5',
+            'body': notes,
+            'assets': <Object?>[],
+          })),
+          200,
+          headers: <String, String>{'content-type': 'application/json'},
+        );
+      }),
+    );
+    await tester.pumpWidget(_wrap(Scaffold(
+      body: Builder(
+        builder: (BuildContext context) => TextButton(
+          onPressed: () => showDialog<void>(
+            context: context,
+            builder: (_) => UpdateDialog(checker: checker),
+          ),
+          child: const Text('检查更新'),
+        ),
+      ),
+    )));
+    await tester.tap(find.text('检查更新'));
     await tester.pumpAndSettle();
-    expect(view.controller!.offset, greaterThan(0));
+    final Finder scroll =
+        find.byKey(const ValueKey<String>('update.notesScroll'));
+    expect(scroll, findsOneWidget);
+    final SingleChildScrollView view =
+        tester.widget<SingleChildScrollView>(scroll);
+    expect(_allText(tester), contains('旅语 Lvyu v0.11.5'));
+    expect(view.controller!.position.maxScrollExtent, 0,
+        reason: '检查更新处也应是精简功能摘要，不需要一直往下滑');
+    for (final ScrollableState state in tester.stateList<ScrollableState>(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(Scrollable),
+      ),
+    )) {
+      expect(state.position.maxScrollExtent, 0,
+          reason: '手机一页内应同时看到版本、功能摘要和更新操作');
+    }
+    expect(find.byKey(const ValueKey<String>('update.primaryAction')),
+        findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

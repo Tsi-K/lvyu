@@ -81,7 +81,7 @@ void main() {
     }
     final String pubspec = File('pubspec.yaml').readAsStringSync();
     expect(pubspec, contains('- assets/images/travel/'));
-    expect(pubspec, contains('version: 0.11.4+61'));
+    expect(pubspec, contains('version: 0.11.5+62'));
     expect(pubspec, contains('- assets/maps/'));
   });
 
@@ -112,27 +112,33 @@ void main() {
     }
     expect(kStrings.containsKey('about.whatsNew.title'), isTrue);
     expect(kStrings.containsKey('about.whatsNew096.title'), isFalse);
-    for (final String key in <String>[
+    for (int i = 1; i <= 3; i++) {
+      expect(kStrings.containsKey('upgrade.point.$i'), isTrue,
+          reason: '首开公告共用三条短功能亮点，手机与宽屏都一页读完');
+    }
+    for (final String oldKey in <String>[
       'upgrade.card.geo.title',
       'upgrade.card.anchor.title',
       'upgrade.card.panel.title',
       'upgrade.card.status.title',
+      'upgrade.card.geo.body',
+      'upgrade.card.anchor.body',
+      'upgrade.card.panel.body',
+      'upgrade.card.status.body',
+      'upgrade.lead',
+      'upgrade.mobile.title',
+      'upgrade.mobile.score',
+      'upgrade.mobile.ayou',
+      'upgrade.mobile.simple',
     ]) {
-      expect(kStrings.containsKey(key), isTrue, reason: key);
+      expect(kStrings.containsKey(oldKey), isFalse,
+          reason: '$oldKey 是旧的长公告文案，已由三条功能亮点取代');
     }
-    for (final String oldKey in <String>[
-      'upgrade.card.scale.title',
-      'upgrade.card.controls.title',
-      'upgrade.card.density.title',
-      'upgrade.card.settings.title',
-    ]) {
-      expect(kStrings.containsKey(oldKey), isFalse, reason: oldKey);
-    }
-    expect(kStrings['about.whatsNew.subtitle']!.first, contains('v0.11.4'));
-    expect(kStrings['upgrade.title']!.first, contains('v0.11.4'));
+    expect(kStrings['about.whatsNew.subtitle']!.first, contains('v0.11.5'));
+    expect(kStrings['upgrade.title']!.first, contains('v0.11.5'));
     expect(kStrings['academy.map']!.first, '地理闯关地图');
-    expect(kStrings['upgrade.card.geo.title']!.first, contains('目录先看评分'));
-    expect(kStrings['upgrade.card.panel.body']!.first, contains('手机首开公告'));
-    expect(kStrings['upgrade.viewNotes']!.first, contains('v0.11.4'));
+    expect(kStrings['upgrade.point.1']!.first, contains('手机上不用长滑'));
+    expect(kStrings['upgrade.point.2']!.first, contains('检查更新'));
+    expect(kStrings['upgrade.viewNotes']!.first, contains('v0.11.5'));
   });
 }

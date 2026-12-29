@@ -120,7 +120,9 @@ Future<bool> maybeShowUpgradeAnnouncement(
   return true;
 }
 
-/// 升级后首开的 v0.10.1 更新亮点弹窗：全马文旅图鉴背景层、单指自由平移与不锁城的缩放、阿游不再预占地图、原进度只读派生。
+/// 升级后首开的更新提示：手机与宽屏共用三条一句话功能亮点，一页读完。
+///
+/// 详细实现与验证不进入这里；用户只在这里看到本版能直接感受到的功能变化。
 class UpgradeAnnouncementDialog extends StatelessWidget {
   const UpgradeAnnouncementDialog({super.key, this.onViewNotes});
 
@@ -132,30 +134,20 @@ class UpgradeAnnouncementDialog extends StatelessWidget {
     final Size screen = MediaQuery.sizeOf(context);
     final double screenHeight = screen.height;
     final bool mobile = screen.width < 600;
-    final List<(IconData, String, String, Color)> cards =
-        <(IconData, String, String, Color)>[
+    final List<(IconData, String, Color)> points = <(IconData, String, Color)>[
       (
-        Icons.map_outlined,
-        context.t('upgrade.card.geo.title'),
-        context.t('upgrade.card.geo.body'),
+        Icons.article_outlined,
+        'upgrade.point.1',
         p.primary,
       ),
       (
-        Icons.place_outlined,
-        context.t('upgrade.card.anchor.title'),
-        context.t('upgrade.card.anchor.body'),
+        Icons.system_update_alt_rounded,
+        'upgrade.point.2',
         p.clay,
       ),
       (
-        Icons.forum_outlined,
-        context.t('upgrade.card.panel.title'),
-        context.t('upgrade.card.panel.body'),
-        p.accent,
-      ),
-      (
-        Icons.explore_outlined,
-        context.t('upgrade.card.status.title'),
-        context.t('upgrade.card.status.body'),
+        Icons.menu_book_rounded,
+        'upgrade.point.3',
         p.success,
       ),
     ];
@@ -260,9 +252,7 @@ class UpgradeAnnouncementDialog extends StatelessWidget {
                               ),
                               SizedBox(height: mobile ? 4 : 8),
                               Text(
-                                context.t(mobile
-                                    ? 'upgrade.mobile.title'
-                                    : 'upgrade.title'),
+                                context.t('upgrade.title'),
                                 style: (mobile
                                         ? context.tt.titleMedium
                                         : context.tt.titleLarge)
@@ -304,68 +294,38 @@ class UpgradeAnnouncementDialog extends StatelessWidget {
                   children: <Widget>[
                     NyonyaTileBand(height: mobile ? 4 : 5),
                     SizedBox(height: mobile ? 10 : 16),
-                    if (!mobile) ...<Widget>[
-                      Text(
-                        context.t('upgrade.lead'),
-                        style: context.tt.bodyMedium?.copyWith(
-                          color: p.inkSecondary,
-                          height: 1.7,
+                    for (int i = 0; i < points.length; i++) ...<Widget>[
+                      Padding(
+                        key: ValueKey<String>('upgrade.point.${i + 1}'),
+                        padding: EdgeInsets.symmetric(
+                          vertical: mobile ? 6 : 7,
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      for (int i = 0; i < cards.length; i++) ...<Widget>[
-                        _UpgradePoint(
-                          index: i + 1,
-                          icon: cards[i].$1,
-                          title: cards[i].$2,
-                          body: cards[i].$3,
-                          color: cards[i].$4,
-                        ),
-                        if (i < cards.length - 1) const SizedBox(height: 10),
-                      ],
-                    ] else
-                      for (final (IconData icon, String key, Color color)
-                          in <(IconData, String, Color)>[
-                        (
-                          Icons.mic_none_rounded,
-                          'upgrade.mobile.score',
-                          p.primary,
-                        ),
-                        (
-                          Icons.chat_bubble_outline_rounded,
-                          'upgrade.mobile.ayou',
-                          p.clay,
-                        ),
-                        (
-                          Icons.article_outlined,
-                          'upgrade.mobile.simple',
-                          p.success,
-                        ),
-                      ]) ...<Widget>[
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Padding(
-                                padding: const EdgeInsets.only(top: 1),
-                                child: Icon(icon, size: 19, color: color),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: Icon(
+                                points[i].$1,
+                                size: 19,
+                                color: points[i].$3,
                               ),
-                              const SizedBox(width: AppSpace.sm),
-                              Expanded(
-                                child: Text(
-                                  context.t(key),
-                                  style: context.tt.bodyMedium?.copyWith(
-                                    color: p.ink,
-                                    height: 1.45,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                            ),
+                            const SizedBox(width: AppSpace.sm),
+                            Expanded(
+                              child: Text(
+                                context.t(points[i].$2),
+                                style: context.tt.bodyMedium?.copyWith(
+                                  color: p.ink,
+                                  height: 1.45,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
+                    ],
                     SizedBox(height: mobile ? 10 : 20),
                     Wrap(
                       alignment: WrapAlignment.end,
@@ -393,73 +353,6 @@ class UpgradeAnnouncementDialog extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _UpgradePoint extends StatelessWidget {
-  const _UpgradePoint({
-    required this.index,
-    required this.icon,
-    required this.title,
-    required this.body,
-    required this.color,
-  });
-
-  final int index;
-  final IconData icon;
-  final String title;
-  final String body;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppPalette p = context.palette;
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.md),
-      decoration: BoxDecoration(
-        color: p.surfaceMuted,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: p.lineSoft),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Container(
-            width: 38,
-            height: 38,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: fade(color, p.isDark ? 0.24 : 0.13),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-            ),
-            child: Icon(icon, size: 20, color: color),
-          ),
-          const SizedBox(width: AppSpace.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  '$index · $title',
-                  style: context.tt.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  body,
-                  style: context.tt.bodySmall?.copyWith(
-                    color: p.inkSecondary,
-                    height: 1.6,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
