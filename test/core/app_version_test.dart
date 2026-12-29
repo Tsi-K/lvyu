@@ -26,14 +26,14 @@ void main() {
     expect(int.parse(match.group(2)!), greaterThan(0));
   });
 
-  test('v0.11.1 横屏伸缩胶囊重设计的版本号为 0.11.1+58', () {
+  test('v0.11.2 首页与细节整理的版本号为 0.11.2+59', () {
     final String pubspec = File('pubspec.yaml').readAsStringSync();
     expect(
-      RegExp(r'^version:\s*0\.11\.1\+58\s*$', multiLine: true)
+      RegExp(r'^version:\s*0\.11\.2\+59\s*$', multiLine: true)
           .hasMatch(pubspec),
       isTrue,
     );
-    expect(AppMeta.version, '0.11.1');
+    expect(AppMeta.version, '0.11.2');
     expect(pubspec, contains('name: lvyu'));
     expect(pubspec, isNot(contains('name: luyu')));
   });

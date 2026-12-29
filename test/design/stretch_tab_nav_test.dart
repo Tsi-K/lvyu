@@ -351,6 +351,15 @@ void main() {
     );
     expect((inactiveSurface.decoration as BoxDecoration?)?.color?.a ?? 0,
         greaterThan(0.9), reason: '静息小票有可见纸底，不是透明选中块');
+    final BorderRadius ticketRadius =
+        (inactiveSurface.decoration as BoxDecoration).borderRadius!
+            as BorderRadius;
+    expect(ticketRadius, BorderRadius.circular(AppRadius.md),
+        reason: '暖纸小票用中等圆角，只有移动的选中胶囊保留全圆角');
+    final BoxDecoration runnerDecoration =
+        tester.widget<DecoratedBox>(highlight).decoration as BoxDecoration;
+    expect((runnerDecoration.borderRadius! as BorderRadius).topLeft.x,
+        greaterThan(100), reason: '选中宽胶囊继续是唯一会伸缩的胶囊形');
 
     await tester.tap(find.byKey(const ValueKey<String>('sideRail.item.2')));
     await tester.pump();

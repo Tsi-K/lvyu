@@ -81,7 +81,7 @@ void main() {
     }
     final String pubspec = File('pubspec.yaml').readAsStringSync();
     expect(pubspec, contains('- assets/images/travel/'));
-    expect(pubspec, contains('version: 0.11.1+58'));
+    expect(pubspec, contains('version: 0.11.2+59'));
     expect(pubspec, contains('- assets/maps/'));
   });
 
@@ -128,11 +128,11 @@ void main() {
     ]) {
       expect(kStrings.containsKey(oldKey), isFalse, reason: oldKey);
     }
-    expect(kStrings['about.whatsNew.subtitle']!.first, contains('v0.11.1'));
-    expect(kStrings['upgrade.title']!.first, contains('v0.11.1'));
+    expect(kStrings['about.whatsNew.subtitle']!.first, contains('v0.11.2'));
+    expect(kStrings['upgrade.title']!.first, contains('v0.11.2'));
     expect(kStrings['academy.map']!.first, '地理闯关地图');
-    expect(kStrings['upgrade.card.geo.title']!.first, contains('先收拢'));
-    expect(kStrings['upgrade.card.panel.body']!.first, contains('向两边展开'));
-    expect(kStrings['upgrade.viewNotes']!.first, contains('v0.11.1'));
+    expect(kStrings['upgrade.card.geo.title']!.first, contains('首页先减负'));
+    expect(kStrings['upgrade.card.panel.body']!.first, contains('三条路线不再'));
+    expect(kStrings['upgrade.viewNotes']!.first, contains('v0.11.2'));
   });
 }

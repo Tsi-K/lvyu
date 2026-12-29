@@ -107,9 +107,35 @@ void main() {
     expect(dockRect.right, moreOrLessEquals(84.8, epsilon: 0.6));
     expect(dockRect.bottom, lessThanOrEqualTo(navRect.top - 11.5),
         reason: '手机默认浮标应位于底栏上方并留 12px 间距');
-
     final AyouAssistantController controller =
         AyouAssistantScope.read(tester.element(dock))!;
+    controller.setMuted(true);
+    controller.dismissBubble();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('ayou.floatBadge')),
+        findsNothing,
+        reason: '手机闲置时不再让整幅角色压住正文');
+    final Finder tucked = find.byKey(const ValueKey<String>('ayou.tuckedTab'));
+    expect(tucked, findsOneWidget, reason: '闲置时收起为左下角的轻量阿游小签');
+    final Rect tab = tester.getRect(tucked);
+    expect(tab.width, lessThanOrEqualTo(56.5));
+    expect(tab.height, lessThanOrEqualTo(60.5));
+    expect(tab.right, lessThanOrEqualTo(65),
+        reason: '小签在手机左边距内，不盖住正文标题列');
+    expect(tab.bottom, lessThanOrEqualTo(navRect.top - 11.5));
+
+    await tester.tap(dock);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('ayou.floatBadge')),
+        findsOneWidget,
+        reason: '点开阿游后恢复完整角色与气泡');
+    expect(find.byKey(const ValueKey<String>('ayou.tuckedTab')),
+        findsNothing);
+    controller.dismissBubble();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('ayou.tuckedTab')),
+        findsOneWidget,
+        reason: '收起气泡后重新安静停靠');
     controller.setFloatScale(1.25);
     await tester.pumpAndSettle();
     dockRect = tester.getRect(dock);

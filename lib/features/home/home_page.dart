@@ -12,6 +12,7 @@ import '../../design/app_density.dart';
 import '../../design/tokens.dart';
 import '../../design/widgets/app_card.dart';
 import '../../design/widgets/app_frame.dart';
+import '../../design/widgets/app_hover_scale.dart';
 import '../../design/widgets/placeholders.dart';
 import '../../design/widgets/purpose_note.dart';
 import '../../design/widgets/section_header.dart';
@@ -230,10 +231,10 @@ class HomePage extends StatelessWidget {
             'home.module.courses.meta',
             <String, String>{'n': '$contentCount'},
           ),
+          featured: true,
           onTap: () => _openModule(context, 1),
         ),
       ),
-      const SizedBox(height: AppSpace.sm),
       _HomeModuleCard(
         key: const ValueKey<String>('home.module.academy'),
         icon: Icons.explore_rounded,
@@ -250,7 +251,6 @@ class HomePage extends StatelessWidget {
         ),
         onTap: () => _openModule(context, 2),
       ),
-      const SizedBox(height: AppSpace.sm),
       _HomeModuleCard(
         key: const ValueKey<String>('home.module.progress'),
         icon: Icons.insights_rounded,
@@ -276,15 +276,23 @@ class HomePage extends StatelessWidget {
           title: context.t('home.modules.title'),
           subtitle: context.t('home.modules.lead'),
         ),
-        const SizedBox(height: AppSpace.xs),
-        PurposeNote(_homeText(
-          context,
-          '三条主线各管一件事：课程用来学新内容，闯关带着目标练，进度只看成长记录。',
-          'Each track has one job: Courses to learn, Challenges to practise with a goal, Progress to see how far you have come.',
-          'Setiap laluan ada peranan: Kursus untuk belajar, Cabaran untuk berlatih dengan sasaran, Kemajuan untuk melihat perkembangan.',
-        )),
-        const SizedBox(height: AppSpace.sm),
-        ...modules,
+        const SizedBox(height: AppSpace.md),
+        // 一个容器、三行有主次的内容：课程占较高权重，另外两条为紧凑行，
+        // 行间只用细分隔线，不再连续套三张同款描边卡，也不给每个图标加彩底。
+        AppCard(
+          key: const ValueKey<String>('home.modules.panel'),
+          padding: EdgeInsets.zero,
+          clip: true,
+          child: Column(
+            children: <Widget>[
+              modules[0],
+              _HomeModuleDivider(compact: density.compact),
+              modules[1],
+              _HomeModuleDivider(compact: density.compact),
+              modules[2],
+            ],
+          ),
+        ),
       ],
     );
 
@@ -310,9 +318,9 @@ class HomePage extends StatelessWidget {
                       const SizedBox(height: AppSpace.xs),
                       PurposeNote(_homeText(
                         context,
-                        '这里是你每天的第一步：先练今日一句，再继续上次的讲解；想自己找内容，就从下面的三条主线进入。',
-                        'Start here each day: say today’s line, continue your last guide, or choose a track below to explore.',
-                        'Mulakan di sini setiap hari: sebut ayat hari ini, teruskan panduan terakhir, atau pilih laluan di bawah.',
+                        '先练今日一句，再继续上次的讲解；想自己找内容，就从下面的三条主线进入。',
+                        'Say today’s line, continue your last guide, or choose a track below to explore.',
+                        'Sebut ayat hari ini, teruskan panduan terakhir, atau pilih laluan di bawah.',
                       )),
                       SizedBox(
                         height: density.compact ? AppSpace.md : AppSpace.lg,
@@ -345,9 +353,9 @@ class HomePage extends StatelessWidget {
                           const SizedBox(height: AppSpace.sm),
                           PurposeNote(_homeText(
                             context,
-                            '这里是你每天的第一步：先练今日一句，再继续上次的讲解；想自己找内容，就从右侧三条主线进入。',
-                            'Start here each day: say today’s line, continue your last guide, or choose a track on the right to explore.',
-                            'Mulakan di sini setiap hari: sebut ayat hari ini, teruskan panduan terakhir, atau pilih laluan di kanan.',
+                            '先练今日一句，再继续上次的讲解；想自己找内容，就从右侧三条主线进入。',
+                            'Say today’s line, continue your last guide, or choose a track on the right to explore.',
+                            'Sebut ayat hari ini, teruskan panduan terakhir, atau pilih laluan di kanan.',
                           )),
                           const SizedBox(height: AppSpace.lg),
                           if (todayBlock != null) ...<Widget>[
@@ -386,7 +394,22 @@ class HomePage extends StatelessWidget {
   }
 }
 
-/// 三条学习主线入口卡：每张都说明「这里能做什么」，点击切换对应一级标签。
+/// 三条学习主线入口：共用一张容器，第一行是主行动，其余为紧凑行。
+class _HomeModuleDivider extends StatelessWidget {
+  const _HomeModuleDivider({required this.compact});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette p = context.palette;
+    return Padding(
+      padding: EdgeInsets.only(left: compact ? 52 : 60),
+      child: Container(height: AppStroke.hair, color: p.lineSoft),
+    );
+  }
+}
+
 class _HomeModuleCard extends StatelessWidget {
   const _HomeModuleCard({
     super.key,
@@ -397,6 +420,7 @@ class _HomeModuleCard extends StatelessWidget {
     required this.subtitle,
     required this.meta,
     required this.onTap,
+    this.featured = false,
   });
 
   final IconData icon;
@@ -406,157 +430,125 @@ class _HomeModuleCard extends StatelessWidget {
   final String subtitle;
   final String meta;
   final VoidCallback onTap;
+  final bool featured;
 
   @override
   Widget build(BuildContext context) {
     final AppPalette p = context.palette;
     final AppDensity density = AppDensity.of(context);
-    final EdgeInsets cardPadding = EdgeInsets.all(density.cardPaddingTight);
-    final double iconBox = density.compact ? 38 : 44;
-    final double iconSize = density.compact ? 20 : 22;
-    final double iconGap = density.compact ? AppSpace.sm : AppSpace.md;
+    final int tone = toneIndex ?? 0;
     final AppFizzTheme? fizz = p.fizz;
-    final int? tone = toneIndex;
-    if (fizz != null && tone != null) {
-      final Color wash = fizz.wash(tone);
-      final Color onWash = fizz.onWash(tone);
-      final Color pop = fizz.pop(tone);
-      final Color onPop = fizz.onPop(tone);
-      return AppCard(
-        padding: cardPadding,
-        onTap: onTap,
-        backgroundColor: wash,
-        borderColor: fade(onWash, 0.12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Container(
-              width: iconBox,
-              height: iconBox,
-              decoration: BoxDecoration(
-                color: pop,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: fade(pop, 0.28),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Icon(icon, size: iconSize, color: onPop),
-            ),
-            SizedBox(width: iconGap),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    title,
-                    style: context.tt.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      height: 1.4,
-                      color: onWash,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    style: context.tt.bodySmall?.copyWith(
-                      color: onWash,
-                      height: 1.55,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.sm),
-                  Text(
-                    meta,
-                    style: context.tt.labelSmall?.copyWith(
-                      color: onWash,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppSpace.sm),
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Container(
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: fade(onWash, 0.14),
-                ),
-                child: Icon(
-                  Icons.arrow_forward_rounded,
-                  size: 16,
-                  color: onWash,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    return AppCard(
-      padding: cardPadding,
-      onTap: onTap,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Container(
-            width: iconBox,
-            height: iconBox,
-            decoration: BoxDecoration(
-              color: fade(color, p.isDark ? 0.22 : 0.12),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            child: Icon(icon, size: iconSize, color: color),
-          ),
-          SizedBox(width: iconGap),
-          Expanded(
-            child: Column(
+    final String moduleId = switch (tone) {
+      0 => 'courses',
+      1 => 'academy',
+      _ => 'progress',
+    };
+
+    // 图标不再住进一块彩色圆角底：Fizz 保留各栏目汽水色作为裸图标识别，
+    // 经典主题只用选中主行动的 primary 与其余的中性墨色，减少彩虹贴纸感。
+    final Color iconColor = fizz?.pop(tone) ??
+        (featured ? p.primary : p.inkSecondary);
+    final Color? rowTint = featured
+        ? (fizz != null ? fizz.wash(tone) : p.primarySoft)
+        : null;
+    final Color titleColor =
+        fizz != null && featured ? fizz.onWash(tone) : p.ink;
+    final Color bodyColor =
+        fizz != null && featured ? fizz.onWash(tone) : p.inkSecondary;
+    final Color metaColor = featured
+        ? (fizz != null ? fizz.onWash(tone) : p.primary)
+        : p.inkMuted;
+    final Color arrowColor = featured
+        ? (fizz != null ? fizz.onWash(tone) : p.primary)
+        : p.inkMuted;
+    final EdgeInsets padding = EdgeInsets.symmetric(
+      horizontal: density.compact
+          ? AppSpace.lg
+          : (featured ? AppSpace.x2l : AppSpace.xl),
+      vertical: featured
+          ? (density.compact ? AppSpace.lg : AppSpace.x2l)
+          : (density.compact ? AppSpace.md : AppSpace.lg),
+    );
+    final double iconSize = featured ? 24 : 22;
+    final double iconGap = featured ? AppSpace.md : AppSpace.sm;
+
+    return AppHoverScale(
+      hoverScale: 1.008,
+      pressedScale: 0.994,
+      child: Material(
+        color: rowTint ?? Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          focusColor: Colors.transparent,
+          hoverColor: fade(color, p.isDark ? 0.09 : 0.055),
+          splashColor: fade(color, 0.10),
+          highlightColor: fade(color, 0.06),
+          child: Padding(
+            padding: padding,
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  title,
-                  style: context.tt.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    height: 1.4,
+                Padding(
+                  padding: EdgeInsets.only(top: featured ? 1 : 0),
+                  child: Icon(
+                    icon,
+                    key: ValueKey<String>('home.module.$moduleId.icon'),
+                    size: iconSize,
+                    color: iconColor,
                   ),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: context.tt.bodySmall?.copyWith(
-                    color: p.inkSecondary,
-                    height: 1.55,
+                SizedBox(width: iconGap),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        title,
+                        style: (featured
+                                ? context.tt.titleMedium
+                                : context.tt.titleSmall)
+                            ?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          height: featured ? 1.28 : 1.35,
+                          color: titleColor,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpace.xs),
+                      Text(
+                        subtitle,
+                        style: (featured
+                                ? context.tt.bodyMedium
+                                : context.tt.bodySmall)
+                            ?.copyWith(
+                          color: bodyColor,
+                          height: 1.55,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpace.sm),
+                      Text(
+                        meta,
+                        style: context.tt.labelSmall?.copyWith(
+                          color: metaColor,
+                          fontWeight: featured ? FontWeight.w700 : FontWeight.w600,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: AppSpace.sm),
-                Text(
-                  meta,
-                  style: context.tt.labelSmall?.copyWith(
-                    color: p.inkMuted,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.2,
+                SizedBox(width: AppSpace.sm),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(
+                    Icons.arrow_forward_rounded,
+                    size: featured ? 21 : 18,
+                    color: arrowColor,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: AppSpace.sm),
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Icon(
-              Icons.arrow_forward_rounded,
-              size: 18,
-              color: p.inkMuted,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

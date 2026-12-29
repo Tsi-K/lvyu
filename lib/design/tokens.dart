@@ -383,11 +383,15 @@ class AppRadius {
   static const double xl = 28;
   static const double pill = 999;
 
+  /// 悬浮导航托盘：较大容器自己的圆角，不等于内部选中项的胶囊圆角。
+  static const double navTray = 28;
+
   static const BorderRadius rXs = BorderRadius.all(Radius.circular(xs));
   static const BorderRadius rSm = BorderRadius.all(Radius.circular(sm));
   static const BorderRadius rMd = BorderRadius.all(Radius.circular(md));
   static const BorderRadius rLg = BorderRadius.all(Radius.circular(lg));
   static const BorderRadius rXl = BorderRadius.all(Radius.circular(xl));
+  static const BorderRadius rNavTray = BorderRadius.all(Radius.circular(navTray));
   static const BorderRadius rPill = BorderRadius.all(Radius.circular(pill));
 
   static BorderRadius topLg = const BorderRadius.only(
@@ -416,13 +420,15 @@ class AppShadow {
   static List<BoxShadow> of(BuildContext context, {int level = 1}) {
     final AppPalette p = AppPalette.of(context);
     if (p.isDark) {
+      // 深色界面主要靠描边和表面明度分层；投影只做很轻的托起，避免
+      // 近黑画布上出现一圈厚重黑边。外层若选 level 2，才略微加强。
       return level == 0
           ? const <BoxShadow>[]
           : <BoxShadow>[
               BoxShadow(
-                color: fade(Colors.black, 0.45),
-                blurRadius: 24.0 * level,
-                offset: Offset(0, 8.0 * level),
+                color: fade(Colors.black, level >= 2 ? 0.32 : 0.26),
+                blurRadius: level >= 2 ? 24.0 : 16.0,
+                offset: Offset(0, level >= 2 ? 8.0 : 4.0),
               ),
             ];
     }

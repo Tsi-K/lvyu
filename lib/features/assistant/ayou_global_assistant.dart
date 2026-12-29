@@ -12,6 +12,7 @@ import 'ayou_assistant_controller.dart';
 import 'ayou_assistant_models.dart';
 import 'ayou_assistant_panel_view.dart';
 import 'ayou_bubble_view.dart';
+import 'ayou_character.dart';
 import 'ayou_character_models.dart';
 import 'ayou_float_badge.dart';
 import '../guide/guided_tour_host.dart';
@@ -55,6 +56,7 @@ class _AyouGlobalAssistantState extends State<AyouGlobalAssistant> {
   final FocusNode _dockFocus = FocusNode(debugLabel: 'ayou-dock');
   bool _focused = false;
   bool _dragging = false;
+  bool _idleTucked = false;
 
   /// 拖动/键盘微调后的本地归一化位置（null 表示跟随存档）。
   double? _localFx;
@@ -201,6 +203,9 @@ class _AyouGlobalAssistantState extends State<AyouGlobalAssistant> {
   }
 
   void _moveByPixels(double dx, double dy) {
+    if (_idleTucked) {
+      return;
+    }
     final double baseFx = _localFx ?? _currentFx;
     final double baseFy = _localFy ?? _currentFy;
     final double nx = _rangeX <= 0 ? baseFx : baseFx + dx / _rangeX;
@@ -271,6 +276,9 @@ class _AyouGlobalAssistantState extends State<AyouGlobalAssistant> {
   }
 
   void _onPanStart(DragStartDetails details) {
+    if (_idleTucked) {
+      return;
+    }
     setState(() {
       _dragging = true;
       _localFx = _localFx ?? _currentFx;
@@ -378,6 +386,15 @@ class _AyouGlobalAssistantState extends State<AyouGlobalAssistant> {
   }
 
   String _dockHint(BuildContext context) {
+    if (_idleTucked) {
+      return switch (context.language) {
+        AppLanguage.zh => '点按或回车展开阿游；展开后可拖动、用方向键微调位置',
+        AppLanguage.en =>
+          'Tap or press Enter to open Ayou; then drag or use arrow keys to move',
+        AppLanguage.ms =>
+          'Ketik atau tekan Enter untuk membuka Ayou; kemudian seret atau guna kekunci anak panah untuk bergerak',
+      };
+    }
     switch (context.language) {
       case AppLanguage.zh:
         return '拖动或方向键移动位置，回车或空格展开收起，C 键打开对话';
@@ -476,6 +493,15 @@ class _AyouGlobalAssistantState extends State<AyouGlobalAssistant> {
             _localFy != null ||
             context.academy.mascotDx != null ||
             context.academy.mascotDy != null;
+        final bool chatOpen = c.chatOpen;
+        // 手机闲置且用户没有主动摆放时，只占左下角一枚 56×60 的轻量小签：
+        // 完整的 76.8×88.8 阿游会盖住首页卡片图标和标题开头。点开或主动
+        // 气泡展开时仍恢复完整角色；已手动拖动过的位置不擅自改变。
+        final bool tuckedNarrow = narrowShell &&
+            !c.expanded &&
+            !chatOpen &&
+            !hasCustomDockPosition;
+        _idleTucked = tuckedNarrow;
         final bool wideWithRail = screen.width >= AppLayout.sidebarBreakpoint;
         // 闯关地图在无侧栏的窄屏上：手机竖屏的下半屏是站点详情卡，
         // 平板则是右侧站卡；默认停到这一侧底部的详情框内，地图默认不被占。
@@ -504,7 +530,6 @@ class _AyouGlobalAssistantState extends State<AyouGlobalAssistant> {
         );
 
         final AyouBubbleData? bubble = c.bubbleData(lang);
-        final bool chatOpen = c.chatOpen;
         final AyouCharacterState characterState = c.characterState(lang);
         _lastCharacterSignature = _characterSignature(characterState);
 
@@ -618,7 +643,7 @@ class _AyouGlobalAssistantState extends State<AyouGlobalAssistant> {
 
           // 角色浮标：可拖、可点、可键盘聚焦。
           final bool hasBadge = c.hasCollapsedBubble;
-          final Widget dockVisual = SizedBox(
+          final Widget fullDockVisual = SizedBox(
             width: dockW,
             height: dockH,
             child: Stack(
@@ -675,6 +700,21 @@ class _AyouGlobalAssistantState extends State<AyouGlobalAssistant> {
               ],
             ),
           );
+          final Widget dockVisual = tuckedNarrow
+              ? SizedBox(
+                  width: dockW,
+                  height: dockH,
+                  child: Align(
+                    alignment: Alignment.bottomLeft,
+                    child: _AyouIdleTab(
+                      palette: c.floatPalette,
+                      opacity: c.floatOpacity,
+                      character: characterState,
+                      labelLanguage: lang,
+                    ),
+                  ),
+                )
+              : fullDockVisual;
 
           final Widget dock = Positioned(
             left: dockLeft,
@@ -704,15 +744,19 @@ class _AyouGlobalAssistantState extends State<AyouGlobalAssistant> {
                         ? SystemMouseCursors.grabbing
                         : SystemMouseCursors.grab,
                     child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
+                      behavior: tuckedNarrow
+                          ? HitTestBehavior.deferToChild
+                          : HitTestBehavior.opaque,
                       onTap: () {
                         _dockFocus.requestFocus();
                         c.toggleExpanded(language: lang);
                       },
-                      onPanStart: _onPanStart,
-                      onPanUpdate: _onPanUpdate,
-                      onPanEnd: _onPanEnd,
-                      onPanCancel: _onPanCancel,
+                      // 收起的小签只负责点开；拖动与方向键从展开的完整角色
+                      // 开始，避免手指轻点被拖拽识别器抢走而写入手动位置。
+                      onPanStart: tuckedNarrow ? null : _onPanStart,
+                      onPanUpdate: tuckedNarrow ? null : _onPanUpdate,
+                      onPanEnd: tuckedNarrow ? null : _onPanEnd,
+                      onPanCancel: tuckedNarrow ? null : _onPanCancel,
                       child: Tooltip(
                         message:
                             '${characterState.reminderText}\n${switch (lang) {
@@ -740,6 +784,75 @@ class _AyouGlobalAssistantState extends State<AyouGlobalAssistant> {
           ],
         );
       },
+    );
+  }
+}
+
+/// 手机一级页面闲置时的轻量阿游入口。
+///
+/// 不抢正文：只保留圆角 14 的暖纸小签、角色小像和名称。点按后仍由原来的
+/// 完整浮标、气泡与对话面板接手，角色身份和操作路径都不变。
+class _AyouIdleTab extends StatelessWidget {
+  const _AyouIdleTab({
+    required this.palette,
+    required this.opacity,
+    required this.character,
+    required this.labelLanguage,
+  });
+
+  final AyouFloatPalette palette;
+  final double opacity;
+  final AyouCharacterState character;
+  final AppLanguage labelLanguage;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette p = context.palette;
+    final String label = switch (labelLanguage) {
+      AppLanguage.zh => '阿游',
+      AppLanguage.en => 'Ayou',
+      AppLanguage.ms => 'Ayou',
+    };
+    return Opacity(
+      opacity: opacity.clamp(AyouFloatStyleLimits.minOpacity, 1.0),
+      child: Container(
+        key: const ValueKey<String>('ayou.tuckedTab'),
+        width: 56,
+        height: 60,
+        decoration: BoxDecoration(
+          color: p.surfaceRaised,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(
+            color: fade(p.inkSecondary, p.isDark ? 0.52 : 0.34),
+            width: AppStroke.hair,
+          ),
+          boxShadow: AppShadow.of(context, level: 1),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            IgnorePointer(
+              child: AyouCharacter(
+                key: const ValueKey<String>('ayou.tucked.character'),
+                state: character,
+                size: 38,
+                animate: false,
+              ),
+            ),
+            Text(
+              label,
+              textScaler: TextScaler.noScaling,
+              style: context.tt.labelSmall?.copyWith(
+                color: p.inkSecondary,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                height: 1.0,
+                letterSpacing: 0.2,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

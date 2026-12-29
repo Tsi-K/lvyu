@@ -376,7 +376,7 @@ class _WrappedTile<T> extends StatelessWidget {
         child: InkWell(
           key: option.optionKey,
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           focusColor: Colors.transparent,
           hoverColor: fade(p.primary, 0.05),
           splashColor: fade(p.primary, 0.12),
@@ -391,7 +391,7 @@ class _WrappedTile<T> extends StatelessWidget {
             ),
             decoration: BoxDecoration(
               color: selected ? p.primarySoft : p.surfaceMuted,
-              borderRadius: BorderRadius.circular(AppRadius.pill),
+            borderRadius: BorderRadius.circular(AppRadius.md),
               border: Border.all(
                 color: selected ? fade(p.primary, 0.66) : p.line,
                 width: selected ? AppStroke.thick : AppStroke.hair,

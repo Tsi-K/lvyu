@@ -433,7 +433,7 @@ class _AppBottomNavState extends State<AppBottomNav>
                   key: const ValueKey<String>('bottomNav.tray'),
                   decoration: BoxDecoration(
                     color: p.surfaceRaised,
-                    borderRadius: BorderRadius.circular(26),
+                    borderRadius: BorderRadius.circular(AppRadius.navTray),
                     border: Border.all(
                       color: p.lineSoft,
                       width: AppStroke.hair,
@@ -441,7 +441,7 @@ class _AppBottomNavState extends State<AppBottomNav>
                     boxShadow: AppShadow.of(context, level: 1),
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(25),
+                    borderRadius: BorderRadius.circular(AppRadius.navTray - 1),
                     child: LayoutBuilder(
                       builder:
                           (BuildContext context, BoxConstraints constraints) {

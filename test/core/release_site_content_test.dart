@@ -261,11 +261,11 @@ void main() {
       expect(i18n, contains(alt), reason: alt);
     }
     expect(
-      'src="download-assets/images/product-home.png?v=4"'
+      'src="download-assets/images/product-home.png?v=5"'
           .allMatches(html)
           .length,
       3,
-      reason: '两处首页实拍与弹窗默认图都应引用带新版伸缩胶囊侧栏的实拍并避开旧缓存',
+      reason: '两处首页实拍与弹窗默认图都应引用带新版首页层级、圆角小票与阿游的实拍并避开旧缓存',
     );
     expect(
       html,
@@ -273,7 +273,7 @@ void main() {
     );
     expect(
       downloadJs,
-      contains('src: "download-assets/images/product-home.png?v=4"'),
+      contains('src: "download-assets/images/product-home.png?v=5"'),
     );
     expect(
       downloadJs,
@@ -374,8 +374,8 @@ void main() {
     );
   });
 
-  test('v0.11.1 的「关于 / 升级公告」内置本版中文单语说明，原字节同步无乱码', () {
-    final File zh = File('docs/release-notes-v0.11.1.md');
+  test('v0.11.2 的「关于 / 升级公告」内置本版中文单语说明，原字节同步无乱码', () {
+    final File zh = File('docs/release-notes-v0.11.2.md');
     final File bundled = File('assets/release_notes/notes.md');
     expect(zh.existsSync(), isTrue, reason: zh.path);
     expect(bundled.existsSync(), isTrue, reason: bundled.path);
@@ -386,21 +386,21 @@ void main() {
     );
     final String text = zh.readAsStringSync();
     expect(text.length, greaterThan(2000));
-    expect(text.startsWith('# 旅语 Lvyu v0.11.1'), isTrue);
-    expect(text, contains('0.11.1+58'));
-    expect(text, contains('伸缩标签'));
-    expect(text, contains('伸缩胶囊'));
-    expect(text, contains('暖纸托盘'));
-    expect(text, contains('onPop'));
-    expect(text, contains('0.64 秒'));
-    expect(text, contains('rail-stretch-v0111'));
-    expect(text, contains('减弱动态效果'));
+    expect(text.startsWith('# 旅语 Lvyu v0.11.2'), isTrue);
+    expect(text, contains('0.11.2+59'));
+    expect(text, contains('首页'));
+    expect(text, contains('阿游'));
+    expect(text, contains('等宽数字'));
+    expect(text, contains('圆角'));
+    expect(text, contains('56×60'));
+    expect(text, contains('polish-v0112'));
+    expect(text, contains('存档'));
     expect(text.contains('\uFFFD'), isFalse, reason: '发布说明不能含替换字符造成的乱码');
-    expect(File('docs/release-notes-v0.11.1.en.md').existsSync(), isFalse);
-    expect(File('docs/release-notes-v0.11.1.ms.md').existsSync(), isFalse);
-    expect(File('docs/release-notes-v0.11.0.md').existsSync(), isTrue,
+    expect(File('docs/release-notes-v0.11.2.en.md').existsSync(), isFalse);
+    expect(File('docs/release-notes-v0.11.2.ms.md').existsSync(), isFalse);
+    expect(File('docs/release-notes-v0.11.1.md').existsSync(), isTrue,
         reason: '上一版发布说明保留为历史记录');
-    expect(File('docs/release-notes-v0.10.2.md').existsSync(), isTrue);
+    expect(File('docs/release-notes-v0.11.0.md').existsSync(), isTrue);
   });
 
   test('发布工作流直接读取单语中文说明；README 与下载页继续保留三语', () {

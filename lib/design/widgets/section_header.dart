@@ -156,6 +156,9 @@ class MetricBlock extends StatelessWidget {
                 height: 1.1,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 0.2,
+                fontFeatures: const <FontFeature>[
+                  FontFeature.tabularFigures(),
+                ],
                 color: color ?? p.ink,
               ),
             ),
@@ -165,6 +168,9 @@ class MetricBlock extends StatelessWidget {
                 fontSize: density.compact ? 11.5 : 12,
                 height: 1.4,
                 fontWeight: FontWeight.w500,
+                fontFeatures: const <FontFeature>[
+                  FontFeature.tabularFigures(),
+                ],
                 color: color ?? p.inkMuted,
               ),
             ),

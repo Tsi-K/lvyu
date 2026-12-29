@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lvyu/core/app_language.dart';
 import 'package:lvyu/core/app_scope.dart';
 import 'package:lvyu/design/app_theme.dart';
+import 'package:lvyu/design/tokens.dart';
 import 'package:lvyu/design/widgets/app_segmented_select.dart';
 import 'package:lvyu/design/widgets/app_select.dart';
 import 'package:lvyu/design/widgets/daily_goal_select.dart';
@@ -87,6 +88,11 @@ void main() {
           .first,
     );
     expect(surface.duration, Duration.zero, reason: '系统开启减弱动态时立即完成');
+    expect(
+      (surface.decoration as BoxDecoration).borderRadius,
+      BorderRadius.circular(AppRadius.sm + 1),
+      reason: '融合轨道外圆角14减3px内距，内段同心圆角11，不是全圆角胶囊',
+    );
     await tester.tap(find.byKey(const Key('profile.appearance.mode.light')));
     await tester.pumpAndSettle();
     expect(settings.themeMode, ThemeMode.light);

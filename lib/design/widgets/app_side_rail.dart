@@ -109,7 +109,9 @@ class _AppSideRailBody extends StatelessWidget {
     final EdgeInsets padding = collapsed
         ? const EdgeInsets.fromLTRB(8, 16, 8, 12)
         : const EdgeInsets.fromLTRB(10, AppSpace.xl, 10, AppSpace.lg);
-    final double radius = collapsed ? 26 : 30;
+    // 托盘按「大容器」使用 28px 圆角；内部静息小票用 14px，两者不混为
+    // 全圆角。只有会沿栏移动、伸缩的选中胶囊保留胶囊形。
+    final double radius = AppRadius.navTray;
     // 外层仍是侧栏约定的 232 / 76 总宽，只把底色让给纸面；内层珍贵程度更高：
     // 一块真正带圆角、奶白描边与纸影的托盘，像手机底栏的长版，而非贴边灰条。
     return Container(
@@ -988,7 +990,7 @@ class _SideRailItemState extends State<_SideRailItem> {
               color: active
                   ? Colors.transparent
                   : (_hovered ? hoverChip : restChip),
-              borderRadius: BorderRadius.circular(AppRadius.pill),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               border: active
                   ? null
                   : Border.all(
@@ -1012,7 +1014,7 @@ class _SideRailItemState extends State<_SideRailItem> {
                 onTap: widget.onTap,
                 onHighlightChanged: (bool value) =>
                     setState(() => _pressed = value),
-                borderRadius: BorderRadius.circular(AppRadius.pill),
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 splashColor: fade(accent, 0.08),
                 highlightColor: fade(accent, 0.05),
                 focusColor: Colors.transparent,

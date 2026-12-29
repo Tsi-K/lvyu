@@ -38,7 +38,7 @@ Future<void> _pumpFizz(
     'lvyu.onboarded.v1': true,
     'lvyu.guide.home.v1.seen': true,
     'lvyu.guide.coachmark.v1.seen': true,
-    'lvyu.upgrade.lastAnnouncedVersion.v1': '0.11.1',
+    'lvyu.upgrade.lastAnnouncedVersion.v1': '0.11.2',
     'lvyu.settings.v1': jsonEncode(<String, Object>{
       'themeMode': mode,
       'themePreset': presetId,
@@ -74,28 +74,33 @@ void main() {
           await _pumpFizz(tester, presetId: presetId, mode: mode, size: size);
           expect(tester.takeException(), isNull, reason: '$tag 首屏无溢出');
 
-          // 1) 首页：多色氛围背景 + 三张不同底色的对比色块 + 多色渐变焦点卡。
+          // 1) 首页：多色氛围背景与渐变焦点卡保留；三条路线收进一个暖纸
+          //    面板，用有主次的排列和各栏目汽水色裸图标维持身份，不再给
+          //    每一行都套彩色卡片、实色图标底和同色投影。
           expect(find.byType(FizzBackdrop), findsWidgets,
               reason: '$tag 汽水主题应铺设多色氛围背景');
-          final List<Color> cardBlocks = <Color>[];
-          for (final String cardKey in <String>[
-            'home.module.courses',
-            'home.module.academy',
-            'home.module.progress',
+          final Finder modulesPanel =
+              find.byKey(const ValueKey<String>('home.modules.panel'));
+          expect(modulesPanel, findsOneWidget, reason: '$tag 三条路线共享一张层级面板');
+          expect(tester.widget<AppCard>(modulesPanel).clip, isTrue);
+          final List<Color?> routeIconColors = <Color?>[];
+          for (final (String cardKey, String iconKey, int tone) in <(String, String, int)>[
+            ('home.module.courses', 'home.module.courses.icon', 0),
+            ('home.module.academy', 'home.module.academy.icon', 1),
+            ('home.module.progress', 'home.module.progress.icon', 2),
           ]) {
-            final Finder cardFinder = find.descendant(
-              of: find.byKey(ValueKey<String>(cardKey)),
-              matching: find.byType(AppCard),
-            );
-            expect(cardFinder, findsOneWidget, reason: '$tag $cardKey');
-            final AppCard card = tester.widget<AppCard>(cardFinder);
-            expect(card.backgroundColor, isNotNull, reason: '$tag $cardKey');
-            cardBlocks.add(card.backgroundColor!);
+            final Finder row = find.byKey(ValueKey<String>(cardKey));
+            expect(row, findsOneWidget, reason: '$tag $cardKey');
+            expect(find.descendant(of: row, matching: find.byType(AppCard)),
+                findsNothing,
+                reason: '$tag 路线行不再各自套一张卡片');
+            final Icon icon = tester.widget<Icon>(
+                find.byKey(ValueKey<String>(iconKey)));
+            expect(icon.color, fizz.pop(tone), reason: '$tag $cardKey 用汽水色裸图标保留栏目身份');
+            routeIconColors.add(icon.color);
           }
-          expect(cardBlocks.toSet().length, 3, reason: '$tag 三张主线卡应是三种不同的色块底');
-          for (final Color block in cardBlocks) {
-            expect(fizz.washes, contains(block), reason: '$tag 色块底应来自汽水色板');
-          }
+          expect(routeIconColors.toSet().length, 3,
+              reason: '$tag 三条路线仍保留三种不同的汽水色');
           final Finder hero =
               find.byKey(const ValueKey<String>('home.todayCard'));
           final Finder gradientBox = find.descendant(

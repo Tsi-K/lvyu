@@ -47,6 +47,25 @@ void main() {
     expect(find.text('继续上次的课'), findsOneWidget);
     expect(find.byType(GuidePhoto), findsWidgets);
     expect(find.text('三条主线，各管一件事'), findsOneWidget);
+    expect(
+        find.text('三条主线各管一件事：课程用来学新内容，闯关带着目标练，进度只看成长记录。'),
+        findsNothing,
+        reason: '标题与卡片已说明分工，不再重复一整段解释');
+    expect(find.byKey(const ValueKey<String>('home.modules.panel')),
+        findsOneWidget,
+        reason: '三条路线共用一个层级容器，不再连续叠三张同款描边卡');
+    final Rect featured = tester.getRect(
+        find.byKey(const ValueKey<String>('home.module.courses')));
+    final Rect compact = tester.getRect(
+        find.byKey(const ValueKey<String>('home.module.academy')));
+    expect(featured.height, greaterThan(compact.height + 8),
+        reason: '课程作为主要起点占更高权重，另外两条是紧凑行');
+    expect(find.byKey(const ValueKey<String>('home.module.courses.icon')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('home.module.academy.icon')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('home.module.progress.icon')),
+        findsOneWidget);
     expect(find.byKey(const ValueKey<String>('home.module.courses')),
         findsOneWidget);
     expect(find.byKey(const ValueKey<String>('home.module.academy')),
