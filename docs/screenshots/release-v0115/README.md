@@ -17,3 +17,8 @@
 - `test/features/v098_home_and_upgrade_test.dart` 验证手机与宽屏首开公告都只有三条功能亮点、没有旧长导语与四张说明卡，实际可滚动范围为 0。
 - `test/core/release_site_content_test.dart` 验证当前更新说明少于 900 字符、不超过五条亮点、无代码实现与测试细节，内置说明原字节同步；三份 README 保留项目简介、技术架构与测试章节。
 - 全量 **746 通过、1 跳过、0 失败**；`flutter analyze --no-pub --no-fatal-infos` 无问题；`flutter build web --release` 构建成功。
+
+## 官方发布
+
+- GitHub Release `v0.11.5` 于 **2026-12-29T17:10:55Z** 正式发布（官方页面按 UTC 显示 2026.12.29），tag 指向 `8cacb9e`；Release 正文与 `docs/release-notes-v0.11.5.md` 的精简三行内容一致。
+- 四个正式附件核对为：Windows 安装器 63,941,331 字节、Windows ZIP 81,515,502 字节、Android APK 260,887,255 字节、Web ZIP 78,600,892 字节。
