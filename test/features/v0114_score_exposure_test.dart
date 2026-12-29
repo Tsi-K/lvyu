@@ -14,6 +14,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 const String _account =
     '{"name":"阿明","city":"吉隆坡","level":"A1","roleId":"guide","createdAt":"2026-01-01T00:00:00.000"}';
 
+/// 固定推进页面过渡与内容读取；不等待与目录评分无关的常驻动画。
+Future<void> _advance(WidgetTester tester) async {
+  await tester.pump();
+  for (int i = 0; i < 5; i++) {
+    await tester.pump(const Duration(milliseconds: 250));
+  }
+}
+
 void main() {
   testWidgets('录音评分外显在目录/列表：表达、口语任务与生词选择器点入前即可看到分数', (
     WidgetTester tester,
@@ -65,12 +73,12 @@ void main() {
         loader: (String path) async => File(path).readAsStringSync(),
       ),
     ));
-    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 3));
+    await _advance(tester);
     final BuildContext home = tester.element(find.byType(HomePage));
 
     // 表达目录：点进句子前直接看到上次跟读综合分。
     unawaited(Routes.openBoard(home, BoardId.expressions));
-    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 3));
+    await _advance(tester);
     final Finder expressionBadge =
         find.byKey(const ValueKey<String>('score.badge.exp.polite.01'));
     expect(expressionBadge, findsOneWidget);
@@ -81,24 +89,24 @@ void main() {
         findsNothing,
         reason: '没录过 / 没出分的句子不显示假分数');
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
-    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 3));
+    await _advance(tester);
 
     // 口语任务目录：已保存的历史最高分同样外显。
     unawaited(Routes.openBoard(home, BoardId.oral));
-    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 3));
+    await _advance(tester);
     final Finder taskBadge =
         find.byKey(const ValueKey<String>('score.badge.qa.001'));
     expect(taskBadge, findsOneWidget);
     expect(find.descendant(of: taskBadge, matching: find.text('88')),
         findsOneWidget);
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
-    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 3));
+    await _advance(tester);
 
     // 生词选择器是可滚动的词表目录：已跟读的词直接显示分数。
     unawaited(Routes.openVocab(home));
-    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 3));
+    await _advance(tester);
     await tester.tap(find.byKey(const ValueKey<String>('vocab.addButton')));
-    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 3));
+    await _advance(tester);
     final Finder vocabBadge =
         find.byKey(const ValueKey<String>('score.badge.vocab.v001'));
     expect(vocabBadge, findsOneWidget);
