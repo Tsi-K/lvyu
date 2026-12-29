@@ -203,23 +203,23 @@ void main() {
       expect(i18n, isNot(contains(retired)), reason: retired);
     }
 
-    // 无 JS／API 受阻时显示的是已发布的 v0.11.3 真实快照，不是旧版或虚构版本。
-    expect(downloadJs, contains('version: "0.11.3"'));
-    expect(downloadJs, contains('versionLabel: "v0.11.3"'));
+    // 无 JS／API 受阻时显示的是已发布的 v0.11.4 真实快照，不是旧版或虚构版本。
+    expect(downloadJs, contains('version: "0.11.4"'));
+    expect(downloadJs, contains('versionLabel: "v0.11.4"'));
     expect(downloadJs, contains('dateDisplay: "2026.12.29"'));
     for (final String snapshotFact in <String>[
-      'lvyu-windows-setup-0.11.3.exe", size: 63945429',
-      'lvyu-windows-0.11.3.zip", size: 81520060',
-      'lvyu-android-0.11.3.apk", size: 260894123',
-      'lvyu-web-0.11.3.zip", size: 78606851',
+      'lvyu-windows-setup-0.11.4.exe", size: 63948974',
+      'lvyu-windows-0.11.4.zip", size: 81527307',
+      'lvyu-android-0.11.4.apk", size: 260919451',
+      'lvyu-web-0.11.4.zip", size: 78608492',
     ]) {
       expect(downloadJs, contains(snapshotFact), reason: snapshotFact);
     }
-    expect(html, contains('官方下载 · v0.11.3'));
+    expect(html, contains('官方下载 · v0.11.4'));
     expect(html, contains('发布于 2026.12.29'));
     expect(html, contains('data-size="web">78.6 MB'));
-    expect(html, contains('lvyu-web-0.11.3.zip'));
-    expect(html, contains('releases/tag/v0.11.3'));
+    expect(html, contains('lvyu-web-0.11.4.zip'));
+    expect(html, contains('releases/tag/v0.11.4'));
 
     final String css = File('web/download.css').readAsStringSync();
     expect(css, contains('download-assets/fonts/NotoSerifSC-SemiBold.ttf'));

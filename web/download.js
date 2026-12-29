@@ -18,22 +18,22 @@
   };
   var ASSET_KEYS = ["windows", "windowsZip", "android", "web"];
   /*
-   * Last verified release: the exact files, sizes and date checked for v0.11.3.
+   * Last verified release: the exact files, sizes and date checked for v0.11.4.
    * The page is already useful without JavaScript (and if GitHub's API is rate
    * limited). The network lookup below replaces it when a newer formal release
    * exists. Never invent a version or leave a download pointing at an old asset
    * after a successful newer lookup.
    */
   var SNAPSHOT = {
-    version: "0.11.3",
-    versionLabel: "v0.11.3",
+    version: "0.11.4",
+    versionLabel: "v0.11.4",
     dateDisplay: "2026.12.29",
-    pageUrl: "https://github.com/Tsi-K/lvyu/releases/tag/v0.11.3",
+    pageUrl: "https://github.com/Tsi-K/lvyu/releases/tag/v0.11.4",
     assets: {
-      windows: { name: "lvyu-windows-setup-0.11.3.exe", size: 63945429, url: "https://github.com/Tsi-K/lvyu/releases/download/v0.11.3/lvyu-windows-setup-0.11.3.exe" },
-      windowsZip: { name: "lvyu-windows-0.11.3.zip", size: 81520060, url: "https://github.com/Tsi-K/lvyu/releases/download/v0.11.3/lvyu-windows-0.11.3.zip" },
-      android: { name: "lvyu-android-0.11.3.apk", size: 260894123, url: "https://github.com/Tsi-K/lvyu/releases/download/v0.11.3/lvyu-android-0.11.3.apk" },
-      web: { name: "lvyu-web-0.11.3.zip", size: 78606851, url: "https://github.com/Tsi-K/lvyu/releases/download/v0.11.3/lvyu-web-0.11.3.zip" }
+      windows: { name: "lvyu-windows-setup-0.11.4.exe", size: 63948974, url: "https://github.com/Tsi-K/lvyu/releases/download/v0.11.4/lvyu-windows-setup-0.11.4.exe" },
+      windowsZip: { name: "lvyu-windows-0.11.4.zip", size: 81527307, url: "https://github.com/Tsi-K/lvyu/releases/download/v0.11.4/lvyu-windows-0.11.4.zip" },
+      android: { name: "lvyu-android-0.11.4.apk", size: 260919451, url: "https://github.com/Tsi-K/lvyu/releases/download/v0.11.4/lvyu-android-0.11.4.apk" },
+      web: { name: "lvyu-web-0.11.4.zip", size: 78608492, url: "https://github.com/Tsi-K/lvyu/releases/download/v0.11.4/lvyu-web-0.11.4.zip" }
     }
   };
   var releaseState = "checking"; // checking → latest (API success) | snapshot (API unavailable)
