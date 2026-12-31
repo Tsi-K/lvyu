@@ -1260,19 +1260,28 @@ class _RelatedExpressions extends StatelessWidget {
               for (final ContentItem e in related)
                 Builder(
                   builder: (BuildContext context) {
-                    final int? score =
-                        context.learning.recordingScoreFor(e.id);
+                    final int? score = context.learning.recordingScoreFor(e.id);
                     return AppListTile(
                       title: e.text.zh,
-                      subtitle:
-                          e.text.pinyin.isEmpty ? null : e.text.pinyin,
+                      subtitle: e.text.pinyin.isEmpty ? null : e.text.pinyin,
                       showDivider: e != related.last,
-                      trailing: score != null
-                          ? FollowScoreBadge(
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          AppTag(
+                            key: ValueKey<String>('level.tag.${e.id}'),
+                            label: e.level,
+                            dense: true,
+                          ),
+                          if (score != null) ...<Widget>[
+                            const SizedBox(width: AppSpace.xs),
+                            FollowScoreBadge(
                               key: ValueKey<String>('score.badge.${e.id}'),
                               score: score,
-                            )
-                          : AppTag(label: e.level, dense: true),
+                            ),
+                          ],
+                        ],
+                      ),
                       onTap: () =>
                           Routes.openExpression(context, e, replace: true),
                     );

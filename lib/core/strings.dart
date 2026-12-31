@@ -2905,9 +2905,9 @@ const Map<String, List<String>> kStrings = <String, List<String>>{
     'Apa yang baharu',
   ],
   'about.whatsNew.subtitle': <String>[
-    "v0.11.5 · 更新说明一页读完，README 恢复完整项目介绍",
-    "v0.11.5 · One-page release notes; full project READMEs restored",
-    "v0.11.5 · Nota keluaran satu halaman; README projek lengkap dipulihkan",
+    "v0.11.6 · 评分与标签共存、表达搜索、待巩固",
+    "v0.11.6 · Scores beside labels, expression search and review hub",
+    "v0.11.6 · Skor bersama label, carian ungkapan dan pusat ulang kaji",
   ],
   'about.whatsNew.open': <String>[
     "查看本版更新说明",
@@ -2925,30 +2925,30 @@ const Map<String, List<String>> kStrings = <String, List<String>>{
     'Dari menara kembar Kuala Lumpur ke kuih Nyonya Pulau Pinang, dari bangunan merah Melaka ke Gunung Kinabalu — Lvyu menjadikan jalan, makanan dan layanan Malaysia sebagai ayat Cina yang berani anda ucapkan setiap hari.',
   ],
   'upgrade.title': <String>[
-    "v0.11.5 更新了什么",
-    "What’s new in v0.11.5",
-    "Apa yang baharu dalam v0.11.5",
+    "v0.11.6 更新了什么",
+    "What’s new in v0.11.6",
+    "Apa yang baharu dalam v0.11.6",
   ],
   'upgrade.point.1': <String>[
-    "更新说明只留这版的功能亮点，手机上不用长滑",
-    "Release notes keep just this release’s highlights — no long scrolling on your phone",
-    "Nota kemas kini hanya menyimpan sorotan keluaran ini — tiada tatalan panjang di telefon",
+    "等级和评分同时显示",
+    "Level and score now appear together",
+    "Tahap dan skor kini ditunjuk bersama",
   ],
   'upgrade.point.2': <String>[
-    "检查更新直接显示新版功能，版本与操作一眼看清",
-    "Update checks show what’s new at a glance, with the version and actions together",
-    "Semakan kemas kini memaparkan apa yang baharu sekali pandang, bersama versi dan tindakan",
+    "表达库支持多语言搜索",
+    "Search by language or category",
+    "Cari ikut bahasa atau kategori",
   ],
   'upgrade.point.3': <String>[
-    "README 恢复完整项目说明，更新内容只写功能",
-    "READMEs restore the full project guide; update notes describe features only",
-    "README dipulihkan sebagai panduan projek lengkap; nota kemas kini hanya menerangkan fungsi",
+    "待巩固：错题、生词与低分开口",
+    "Review due mistakes, words and low scores",
+    "Ulang kaji kesilapan, kosa kata, skor rendah",
   ],
   'upgrade.cta': <String>['开始体验', 'Start exploring', 'Mula terokai'],
   'upgrade.viewNotes': <String>[
-    "查看 v0.11.5 更新说明",
-    "Read the v0.11.5 release notes",
-    "Baca nota keluaran v0.11.5",
+    "查看 v0.11.6 更新说明",
+    "Read the v0.11.6 release notes",
+    "Baca nota keluaran v0.11.6",
   ],
   'update.bg.title': <String>[
     '更新下载',
@@ -3169,6 +3169,109 @@ const Map<String, List<String>> kStrings = <String, List<String>>{
     'Start another round',
     'Mulakan pusingan lagi',
   ],
+
+  // --- v0.11.6 表达搜索与待巩固回练 -----------------------------------------
+  'expression.searchHint': <String>[
+    "搜索中文、拼音、英文或马来文",
+    "Search Chinese, pinyin, English or Malay",
+    "Cari Cina, pinyin, Inggeris atau Melayu",
+  ],
+  'expression.searchClear': <String>[
+    "清除搜索",
+    "Clear search",
+    "Kosongkan carian",
+  ],
+  'expression.searchCount': <String>[
+    "{groups} 组 · {items} 句",
+    "{groups} groups · {items} expressions",
+    "{groups} kumpulan · {items} ungkapan",
+  ],
+  'expression.searchEmptyTitle': <String>[
+    "没有找到匹配的表达",
+    "No matching expressions",
+    "Tiada ungkapan sepadan",
+  ],
+  'expression.searchEmptyBody': <String>[
+    "换个关键词试试：可以搜中文、拼音、英文或马来文，也可以搜分类名称。",
+    "Try another word in Chinese, pinyin, English or Malay, or search a category name.",
+    "Cuba kata lain dalam bahasa Cina, pinyin, Inggeris atau Melayu, atau cari nama kategori.",
+  ],
+  'review.hub.title': <String>[
+    "待巩固",
+    "Needs review",
+    "Perlu dikukuhkan",
+  ],
+  'review.hub.subtitle': <String>[
+    "到期错题、生词和低分开口，都从这里接着练。",
+    "Due mistakes, vocabulary and low-score speaking practice carry on from here.",
+    "Soalan silap, perkataan dan latihan bertutur markah rendah yang perlu diulang bermula di sini.",
+  ],
+  'review.hub.empty': <String>[
+    "今天没有待巩固的内容，完成练习后这里会自动汇总。",
+    "Nothing to revisit today. Practice results will gather here automatically.",
+    "Tiada perkara untuk diulang hari ini. Hasil latihan akan dikumpul di sini secara automatik.",
+  ],
+  'review.hub.mistakes': <String>[
+    "错题回炉",
+    "Retry mistakes",
+    "Ulang soalan silap",
+  ],
+  'review.hub.mistakesSub': <String>[
+    "{count} 道到期，趁记忆还热接住它",
+    "{count} due — catch them while they are fresh",
+    "{count} perlu diulang — kukuhkan semasa masih segar",
+  ],
+  'review.hub.vocab': <String>[
+    "生词复习",
+    "Review vocabulary",
+    "Ulang perbendaharaan kata",
+  ],
+  'review.hub.vocabSub': <String>[
+    "{count} 个生词到期，按计划复习一遍",
+    "{count} due — review them on schedule",
+    "{count} perlu diulang — semak mengikut jadual",
+  ],
+  'review.hub.speaking': <String>[
+    "开口复练",
+    "Speaking re-practice",
+    "Latih semula bertutur",
+  ],
+  'review.hub.speakingSub': <String>[
+    "{count} 条低于 80 分，挑一条再开口",
+    "{count} below 80 — pick one and try again",
+    "{count} bawah 80 — pilih satu dan cuba lagi",
+  ],
+  'review.speaking.title': <String>[
+    "开口复练",
+    "Speaking re-practice",
+    "Latih semula bertutur",
+  ],
+  'review.speaking.subtitle': <String>[
+    "{count} 条低于 80 分",
+    "{count} below 80",
+    "{count} bawah 80",
+  ],
+  'review.speaking.note': <String>[
+    "只汇总本机已经出分的表达和口语任务；低于 80 分才进入这里，再练到 80 分及以上就会自动移出。",
+    "Only expressions and speaking tasks with a saved score appear here. Anything below 80 is included; once re-practised to 80 or above, it drops off automatically.",
+    "Hanya ungkapan dan tugasan bertutur yang mempunyai skor tersimpan dipaparkan di sini. Markah bawah 80 disenaraikan; setelah dilatih semula hingga 80 atau lebih, ia keluar secara automatik.",
+  ],
+  'review.speaking.empty': <String>[
+    "现在已经没有低于 80 分的开口任务了。",
+    "There are no speaking tasks below 80 right now.",
+    "Tiada tugasan bertutur bawah 80 sekarang.",
+  ],
+  'review.speaking.kind.expression': <String>[
+    "表达",
+    "Expression",
+    "Ungkapan",
+  ],
+  'review.speaking.kind.oral': <String>[
+    "口语任务",
+    "Speaking task",
+    "Tugasan bertutur",
+  ],
+
 };
 
 /// 轻量文案查找器（不引入 intl / flutter_localizations，保持零依赖）。

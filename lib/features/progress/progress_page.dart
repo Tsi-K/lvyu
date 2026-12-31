@@ -18,6 +18,7 @@ import '../../design/widgets/section_header.dart';
 import '../academy/academy_summary_cards.dart';
 import '../academy/ayou_companion.dart';
 import '../guide/tour_targets.dart';
+import 'review_hub.dart';
 
 /// 学习进度：关键指标、四项能力、近七日时长、场景完成情况。
 class ProgressPage extends StatelessWidget {
@@ -162,10 +163,12 @@ class ProgressPage extends StatelessWidget {
                   SizedBox(height: compact ? AppSpace.sm : AppSpace.md),
                   PurposeNote(_progressText(
                     context,
-                    '这一页只负责回答「我学到哪儿了」：看累计时长、四大板块完成度、口语统计和最近七天的节奏；不在这里开始新课。',
-                    'This page answers “how far have I got?”: study time, completion of the four tracks, speaking stats and the last seven days. Start new lessons elsewhere.',
-                    'Halaman ini menjawab “sejauh mana saya belajar?”: masa belajar, penyelesaian empat laluan, statistik bertutur dan tujuh hari terakhir. Mulakan pelajaran baharu di tempat lain.',
+                    '这一页回答「我学到哪儿了」，也帮你把该复习的接起来：看累计时长、四大板块完成度、口语统计和最近七天的节奏；到期的错题、生词和低于 80 分的开口，可以在「待巩固」直接回练。',
+                    'This page shows how far you have got and what to revisit next: study time, completion of the four tracks, speaking stats and the last seven days. Due mistakes, vocabulary and speaking practice below 80 can be picked up again under “Needs review”.',
+                    'Halaman ini menunjukkan sejauh mana anda belajar dan apa yang perlu diulang: masa belajar, penyelesaian empat laluan, statistik bertutur dan tujuh hari terakhir. Soalan silap, perkataan dan latihan bertutur bawah 80 boleh disambung semula di “Perlu dikukuhkan”.',
                   )),
+                  const SizedBox(height: AppSpace.md),
+                  const ReviewHubCard(),
 
                   // --- 四大板块完成度 ----------------------------------------
                   SectionHeader(

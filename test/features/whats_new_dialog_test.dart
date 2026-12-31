@@ -276,10 +276,10 @@ Long English update details with **bold** text.
         find.byKey(const ValueKey<String>('update.whatsNewScroll'));
     expect(scroll, findsOneWidget);
     final String visible = _allText(tester);
-    expect(visible, contains('旅语 Lvyu v0.11.5'));
-    expect(visible, contains('README'));
-    expect(visible, contains('更新说明'));
-    expect(find.textContaining('v0.11.5'), findsWidgets);
+    expect(visible, contains('旅语 Lvyu v0.11.6'));
+    expect(visible, contains('待巩固'));
+    expect(visible, contains('表达库'));
+    expect(find.textContaining('v0.11.6'), findsWidgets);
     // 一页功能清单应直接读完；不可出现错误页、替换字符或需要滚动的长文。
     expect(find.byKey(const ValueKey<String>('update.whatsNewRetry')),
         findsNothing);
@@ -302,12 +302,12 @@ Long English update details with **bold** text.
     final String notes =
         File('assets/release_notes/notes.md').readAsStringSync();
     final UpdateChecker checker = UpdateChecker(
-      currentVersion: '0.11.5',
+      currentVersion: '0.11.6',
       client: MockClient((http.Request request) async {
         return http.Response.bytes(
           utf8.encode(jsonEncode(<String, Object?>{
-            'tag_name': 'v0.11.5',
-            'html_url': 'https://github.com/Tsi-K/lvyu/releases/tag/v0.11.5',
+            'tag_name': 'v0.11.6',
+            'html_url': 'https://github.com/Tsi-K/lvyu/releases/tag/v0.11.6',
             'body': notes,
             'assets': <Object?>[],
           })),
@@ -334,7 +334,7 @@ Long English update details with **bold** text.
     expect(scroll, findsOneWidget);
     final SingleChildScrollView view =
         tester.widget<SingleChildScrollView>(scroll);
-    expect(_allText(tester), contains('旅语 Lvyu v0.11.5'));
+    expect(_allText(tester), contains('旅语 Lvyu v0.11.6'));
     expect(view.controller!.position.maxScrollExtent, 0,
         reason: '检查更新处也应是精简功能摘要，不需要一直往下滑');
     for (final ScrollableState state in tester.stateList<ScrollableState>(

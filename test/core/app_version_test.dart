@@ -26,14 +26,14 @@ void main() {
     expect(int.parse(match.group(2)!), greaterThan(0));
   });
 
-  test('v0.11.5 更新说明一页读完与 README 恢复完整的版本号为 0.11.5+62', () {
+  test('v0.11.6 评分与标签共存、表达搜索与待巩固的版本号为 0.11.6+63', () {
     final String pubspec = File('pubspec.yaml').readAsStringSync();
     expect(
-      RegExp(r'^version:\s*0\.11\.5\+62\s*$', multiLine: true)
+      RegExp(r'^version:\s*0\.11\.6\+63\s*$', multiLine: true)
           .hasMatch(pubspec),
       isTrue,
     );
-    expect(AppMeta.version, '0.11.5');
+    expect(AppMeta.version, '0.11.6');
     expect(pubspec, contains('name: lvyu'));
     expect(pubspec, isNot(contains('name: luyu')));
   });

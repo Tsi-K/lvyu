@@ -34,7 +34,7 @@ void main() {
       'lvyu.onboarded.v1': true,
       'lvyu.guide.home.v1.seen': true,
       'lvyu.guide.coachmark.v1.seen': true,
-      'lvyu.upgrade.lastAnnouncedVersion.v1': '0.11.5',
+      'lvyu.upgrade.lastAnnouncedVersion.v1': '0.11.6',
       'lvyu.settings.v1': jsonEncode(<String, Object>{
         'language': 'zh',
         'themeMode': 'light',

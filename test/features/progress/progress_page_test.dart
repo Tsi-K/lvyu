@@ -43,6 +43,13 @@ void main() {
 
     expect(find.text('口语训练'), findsWidgets);
     expect(find.text('四大板块完成度'), findsOneWidget);
+    // 新增的「待巩固」入口排在指标之后，原有口语与时长统计顺延到下方。
+    await tester.scrollUntilVisible(
+      find.text('5.0 / 6'),
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump();
     expect(find.text('跟读次数'), findsOneWidget);
     expect(find.text('练过的题'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);

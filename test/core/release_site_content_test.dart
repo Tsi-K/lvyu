@@ -326,7 +326,11 @@ void main() {
     final Map<String, List<String>> projectSections = <String, List<String>>{
       'README.zh-CN.md': <String>['## 项目简介', '## 技术架构', '## 测试'],
       'README.md': <String>['## Overview', '## Architecture', '## Testing'],
-      'README.ms.md': <String>['## Gambaran keseluruhan', '## Seni bina', '## Pengujian'],
+      'README.ms.md': <String>[
+        '## Gambaran keseluruhan',
+        '## Seni bina',
+        '## Pengujian'
+      ],
     };
     for (final MapEntry<String, String> entry in docs.entries) {
       final String text = File(entry.key).readAsStringSync();
@@ -383,19 +387,13 @@ void main() {
     );
   });
 
-  test('v0.11.5 的用户更新说明只写功能，一页读完，内置原字节同步无乱码', () {
+  test('v0.11.5 的历史更新说明保留为三语发布记录', () {
     final File zh = File('docs/release-notes-v0.11.5.md');
     final File bundled = File('assets/release_notes/notes.md');
     expect(zh.existsSync(), isTrue, reason: zh.path);
     expect(bundled.existsSync(), isTrue, reason: bundled.path);
-    expect(
-      bundled.readAsBytesSync(),
-      zh.readAsBytesSync(),
-      reason: '内置说明应按原字节同步，不经过有损转码',
-    );
     final String text = zh.readAsStringSync();
-    expect(text.length, lessThan(900),
-        reason: '面向用户的更新说明应是一页功能清单，而不是工程技术长文');
+    expect(text.length, lessThan(900), reason: '面向用户的更新说明应是一页功能清单，而不是工程技术长文');
     expect(text.startsWith('# 旅语 Lvyu v0.11.5'), isTrue);
     expect(text, contains('更新说明'));
     expect(text, contains('检查更新'));
@@ -421,6 +419,39 @@ void main() {
     expect(File('docs/release-notes-v0.11.4.md').existsSync(), isTrue,
         reason: '上一版发布说明保留为历史记录');
     expect(File('docs/release-notes-v0.11.3.md').existsSync(), isTrue);
+  });
+
+  test('v0.11.6 更新说明一页呈现评分共存、表达搜索与待巩固，只写功能', () {
+    final File zh = File('docs/release-notes-v0.11.6.md');
+    final File bundled = File('assets/release_notes/notes.md');
+    expect(zh.existsSync(), isTrue, reason: zh.path);
+    expect(bundled.existsSync(), isTrue, reason: bundled.path);
+    expect(bundled.readAsBytesSync(), zh.readAsBytesSync(),
+        reason: '内置说明按原字节同步，不经过有损转码');
+    final String text = zh.readAsStringSync();
+    expect(text.length, lessThan(900), reason: '手机打开一页就能读完，不做技术长文');
+    expect(text.startsWith('# 旅语 Lvyu v0.11.6'), isTrue);
+    expect(RegExp(r'^[-*] ', multiLine: true).allMatches(text).length, 3,
+        reason: '三条功能亮点正好对应首开公告');
+    expect(text, contains('等级和评分同时显示'));
+    expect(text, contains('表达库支持中文'));
+    expect(text, contains('进度页新增「待巩固」'));
+    for (final String internalDetail in <String>[
+      'FollowScoreBadge',
+      'WidgetTester',
+      'pumpAndSettle',
+      'flutter analyze',
+      'LearningController',
+      'AppCard',
+      '`',
+    ]) {
+      expect(text, isNot(contains(internalDetail)), reason: '更新说明只描述用户能使用的功能');
+    }
+    expect(text.contains('\uFFFD'), isFalse, reason: '发布说明不能有乱码');
+    expect(File('docs/release-notes-v0.11.6.en.md').existsSync(), isFalse);
+    expect(File('docs/release-notes-v0.11.6.ms.md').existsSync(), isFalse);
+    expect(File('docs/release-notes-v0.11.5.md').existsSync(), isTrue,
+        reason: '上一版更新说明保留为历史记录');
   });
 
   test('发布工作流直接读取单语中文说明；README 与下载页继续保留三语', () {

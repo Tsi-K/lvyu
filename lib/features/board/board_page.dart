@@ -111,21 +111,17 @@ class BoardPage extends StatelessWidget {
         return ra != rb ? ra - rb : a.order - b.order;
       });
     final List<ExpressionGroup> groups = ordered;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        for (int i = 0; i < groups.length; i++) ...<Widget>[
-          if (i > 0) const SizedBox(height: AppSpace.md),
-          _ExpressionGroupCard(
-            index: i + 1,
-            group: groups[i],
-            done: groups[i]
-                .items
-                .where((ContentItem it) => learning.isItemDone(it.id))
-                .length,
-          ),
-        ],
-      ],
+    return _ExpressionBrowser(
+      groups: groups,
+      numbers: <String, int>{
+        for (int i = 0; i < groups.length; i++) groups[i].id: i + 1,
+      },
+      completed: <String, int>{
+        for (final ExpressionGroup group in groups)
+          group.id: group.items
+              .where((ContentItem it) => learning.isItemDone(it.id))
+              .length,
+      },
     );
   }
 
@@ -256,21 +252,271 @@ class _GroupHeader extends StatelessWidget {
 // 表达组
 // ---------------------------------------------------------------------------
 
+/// 表达库的本地搜索面板：不带网络请求，也不改动内容文件中的排序。
+class _ExpressionBrowser extends StatefulWidget {
+  const _ExpressionBrowser({
+    required this.groups,
+    required this.numbers,
+    required this.completed,
+  });
+
+  final List<ExpressionGroup> groups;
+  final Map<String, int> numbers;
+  final Map<String, int> completed;
+
+  @override
+  State<_ExpressionBrowser> createState() => _ExpressionBrowserState();
+}
+
+class _ExpressionBrowserState extends State<_ExpressionBrowser> {
+  final TextEditingController _queryController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _queryController.dispose();
+    super.dispose();
+  }
+
+  void _clear() {
+    _queryController.clear();
+    setState(() => _query = '');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette p = context.palette;
+    final String query = _query.trim();
+    final List<_ExpressionMatch> matches = <_ExpressionMatch>[];
+    for (final ExpressionGroup group in widget.groups) {
+      final List<ContentItem> items = group.items.toList(growable: false)
+        ..sort((ContentItem a, ContentItem b) => a.order - b.order);
+      final bool groupMatches = _matchesExpressionQuery(
+        query,
+        <String>[
+          localizedContentText(group.title, context.language),
+          group.title.zh,
+          group.title.en,
+          group.title.ms,
+          group.id,
+        ],
+      );
+      final List<ContentItem> filtered = query.isEmpty || groupMatches
+          ? items
+          : items
+              .where(
+                (ContentItem item) => _matchesExpressionQuery(
+                  query,
+                  _expressionSearchFields(item),
+                ),
+              )
+              .toList(growable: false);
+      if (filtered.isNotEmpty) {
+        matches.add(_ExpressionMatch(group: group, items: filtered));
+      }
+    }
+    final int itemCount = matches.fold<int>(
+      0,
+      (int total, _ExpressionMatch match) => total + match.items.length,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        TextField(
+          key: const ValueKey<String>('expression.searchField'),
+          controller: _queryController,
+          onChanged: (String value) => setState(() => _query = value),
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: context.t('expression.searchHint'),
+            prefixIcon: Icon(
+              Icons.search_rounded,
+              size: 20,
+              color: p.inkMuted,
+            ),
+            suffixIcon: query.isEmpty
+                ? null
+                : IconButton(
+                    key: const ValueKey<String>('expression.searchClear'),
+                    tooltip: context.t('expression.searchClear'),
+                    onPressed: _clear,
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 19,
+                      color: p.inkMuted,
+                    ),
+                  ),
+            filled: true,
+            fillColor: p.surfaceMuted,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.md,
+              vertical: AppSpace.sm,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              borderSide: BorderSide.none,
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              borderSide: BorderSide(color: fade(p.primary, 0.45)),
+            ),
+          ),
+        ),
+        if (query.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(
+              top: AppSpace.sm,
+              left: AppSpace.xs,
+            ),
+            child: Text(
+              context.tn('expression.searchCount', <String, String>{
+                'groups': '${matches.length}',
+                'items': '$itemCount',
+              }),
+              key: const ValueKey<String>('expression.searchCount'),
+              style: context.tt.labelSmall?.copyWith(color: p.inkMuted),
+            ),
+          ),
+        const SizedBox(height: AppSpace.md),
+        if (matches.isEmpty)
+          AppCard(
+            key: const ValueKey<String>('expression.searchEmpty'),
+            padding: const EdgeInsets.all(AppSpace.lg),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Icon(
+                  Icons.search_off_rounded,
+                  size: 22,
+                  color: p.inkMuted,
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        context.t('expression.searchEmptyTitle'),
+                        style: context.tt.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpace.xs),
+                      Text(
+                        context.t('expression.searchEmptyBody'),
+                        style: context.tt.bodySmall?.copyWith(
+                          color: p.inkMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          for (int i = 0; i < matches.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(height: AppSpace.md),
+            _ExpressionGroupCard(
+              index: widget.numbers[matches[i].group.id] ?? i + 1,
+              group: matches[i].group,
+              visibleItems: matches[i].items,
+              done: widget.completed[matches[i].group.id] ?? 0,
+            ),
+          ],
+      ],
+    );
+  }
+}
+
+class _ExpressionMatch {
+  const _ExpressionMatch({required this.group, required this.items});
+
+  final ExpressionGroup group;
+  final List<ContentItem> items;
+}
+
+List<String> _expressionSearchFields(ContentItem item) => <String>[
+      item.id,
+      item.level,
+      item.text.zh,
+      item.text.pinyin,
+      item.text.en,
+      item.text.ms,
+    ];
+
+/// 折叠音调、大小写与空白后做子串匹配，输入无声调拼音也能搜到。
+bool _matchesExpressionQuery(String query, List<String> fields) {
+  final String needle = _foldSearchText(query);
+  if (needle.isEmpty) {
+    return true;
+  }
+  return fields.any((String field) => _foldSearchText(field).contains(needle));
+}
+
+const Map<String, String> _toneFolds = <String, String>{
+  'ā': 'a',
+  'á': 'a',
+  'ǎ': 'a',
+  'à': 'a',
+  'ē': 'e',
+  'é': 'e',
+  'ě': 'e',
+  'è': 'e',
+  'ī': 'i',
+  'í': 'i',
+  'ǐ': 'i',
+  'ì': 'i',
+  'ō': 'o',
+  'ó': 'o',
+  'ǒ': 'o',
+  'ò': 'o',
+  'ū': 'u',
+  'ú': 'u',
+  'ǔ': 'u',
+  'ù': 'u',
+  'ǖ': 'v',
+  'ǘ': 'v',
+  'ǚ': 'v',
+  'ǜ': 'v',
+  'ü': 'v',
+};
+
+String _foldSearchText(String value) {
+  final StringBuffer out = StringBuffer();
+  for (final int rune in value.toLowerCase().runes) {
+    if (rune == 0x20 || rune == 0x09 || rune == 0x0a || rune == 0x0d) {
+      continue;
+    }
+    final String char = String.fromCharCode(rune);
+    out.write(_toneFolds[char] ?? char);
+  }
+  return out.toString();
+}
+
 class _ExpressionGroupCard extends StatelessWidget {
   const _ExpressionGroupCard({
     required this.index,
     required this.group,
     required this.done,
+    this.visibleItems,
   });
 
   final int index;
   final ExpressionGroup group;
   final int done;
+  final List<ContentItem>? visibleItems;
 
   @override
   Widget build(BuildContext context) {
     final AppPalette p = context.palette;
-    final List<ContentItem> items = group.items.toList(growable: false)
+    final List<ContentItem> items = (visibleItems ?? group.items)
+        .toList(growable: false)
       ..sort((ContentItem a, ContentItem b) => a.order - b.order);
 
     return AppCard(
@@ -389,13 +635,18 @@ class _ExpressionRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpace.sm),
-              if (score != null)
+              AppTag(
+                key: ValueKey<String>('level.tag.${item.id}'),
+                label: item.level,
+                dense: true,
+              ),
+              if (score != null) ...<Widget>[
+                const SizedBox(width: AppSpace.xs),
                 FollowScoreBadge(
                   key: ValueKey<String>('score.badge.${item.id}'),
                   score: score,
-                )
-              else
-                AppTag(label: item.level, dense: true),
+                ),
+              ],
               const SizedBox(width: AppSpace.xxs),
               Icon(Icons.chevron_right_rounded, size: 18, color: p.inkMuted),
             ],
@@ -489,6 +740,7 @@ class _OralCard extends StatelessWidget {
         children: <Widget>[
           for (int i = 0; i < sorted.length; i++)
             AppListTile(
+              key: ValueKey<String>('oral.row.${sorted[i].id}'),
               title: sorted[i].prompt.zh,
               subtitle: _subtitle(context, sorted[i]),
               showDivider: i < sorted.length - 1,
@@ -499,29 +751,39 @@ class _OralCard extends StatelessWidget {
                   letterSpacing: 1.2,
                 ),
               ),
-              trailing: context.learning.recordingScoreFor(sorted[i].id) != null
-                  ? FollowScoreBadge(
-                      key: ValueKey<String>(
-                        'score.badge.${sorted[i].id}',
-                      ),
-                      score: context.learning
-                          .recordingScoreFor(sorted[i].id)!,
-                    )
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        ContentAudienceTag(
-                          audience: sorted[i].audience,
-                          roleId: sorted[i].roleId,
+              trailing: Builder(
+                builder: (BuildContext context) {
+                  final int? score =
+                      context.learning.recordingScoreFor(sorted[i].id);
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      ContentAudienceTag(
+                        key: ValueKey<String>(
+                          'audience.tag.${sorted[i].id}',
                         ),
+                        audience: sorted[i].audience,
+                        roleId: sorted[i].roleId,
+                      ),
+                      if (score != null) ...<Widget>[
                         const SizedBox(width: AppSpace.xs),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          size: 18,
-                          color: context.palette.inkMuted,
+                        FollowScoreBadge(
+                          key: ValueKey<String>(
+                            'score.badge.${sorted[i].id}',
+                          ),
+                          score: score,
                         ),
                       ],
-                    ),
+                      const SizedBox(width: AppSpace.xs),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: context.palette.inkMuted,
+                      ),
+                    ],
+                  );
+                },
+              ),
               onTap: () => Routes.openOralTask(context, sorted[i]),
             ),
         ],

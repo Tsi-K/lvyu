@@ -81,7 +81,7 @@ void main() {
     }
     final String pubspec = File('pubspec.yaml').readAsStringSync();
     expect(pubspec, contains('- assets/images/travel/'));
-    expect(pubspec, contains('version: 0.11.5+62'));
+    expect(pubspec, contains('version: 0.11.6+63'));
     expect(pubspec, contains('- assets/maps/'));
   });
 
@@ -134,11 +134,12 @@ void main() {
       expect(kStrings.containsKey(oldKey), isFalse,
           reason: '$oldKey 是旧的长公告文案，已由三条功能亮点取代');
     }
-    expect(kStrings['about.whatsNew.subtitle']!.first, contains('v0.11.5'));
-    expect(kStrings['upgrade.title']!.first, contains('v0.11.5'));
+    expect(kStrings['about.whatsNew.subtitle']!.first, contains('v0.11.6'));
+    expect(kStrings['upgrade.title']!.first, contains('v0.11.6'));
     expect(kStrings['academy.map']!.first, '地理闯关地图');
-    expect(kStrings['upgrade.point.1']!.first, contains('手机上不用长滑'));
-    expect(kStrings['upgrade.point.2']!.first, contains('检查更新'));
-    expect(kStrings['upgrade.viewNotes']!.first, contains('v0.11.5'));
+    expect(kStrings['upgrade.point.1']!.first, contains('等级和评分同时显示'));
+    expect(kStrings['upgrade.point.2']!.first, contains('表达库'));
+    expect(kStrings['upgrade.viewNotes']!.first, contains('v0.11.6'));
+    expect(kStrings['upgrade.point.3']!.first, contains('待巩固'));
   });
 }
