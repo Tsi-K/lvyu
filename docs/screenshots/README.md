@@ -19,14 +19,14 @@
 - 阿游布局由 `desk_journey_map_test.dart` 断言默认落在底部详情卡矩形内且可先拖到地图上方、再拖回详情卡内。`ayou_global_assistant_test.dart` 仍验证390×844与1280×800紧凑面板边界、头像38、欢迎角色92、发送键与快捷练法≥44；`shift_flow_test.dart` 验证站表/筛选与地图状态不因新图层改变。
 - 静态分析无问题；设计 tokens、456项 Fizz 对比度与既有 `design/maps/tools/validate_journey_map.py` 通过；内容校验0错误、2条沿用基础包的货币口径提醒。完整说明见 [v0.10.1 发布说明](../release-notes-v0.10.1.md)。
 
-## 官方下载页 · 南洋手帖 / Jalan-Jalan（2026-12-29）
+## 官方下载页 · 南洋手帖 / Jalan-Jalan（2026-12-31）
 
-以下 **3 张** 已刷新到 **v0.11.5+62**：真实 Chrome 拍摄本地正式 `web/` 源文件（原生 HTML/CSS/JS、真实随包示范音），Release、日期、文件与大小来自已发布的 GitHub v0.11.5。三张之外的其余应用图仍是 v0.10.1 的真实文旅地图／课程旧图，未改图；首页图沿用 v0.11.2 的正式 release Web 实拍与 `?v=5` 缓存查询（首页视觉未变）。
+以下 **3 张** 已刷新到 **v0.11.6+63**：真实 Chrome 拍摄本地正式 `web/` 源文件（原生 HTML/CSS/JS、真实随包示范音），Release、日期、文件与大小来自已发布的 GitHub v0.11.6。三张之外的其余应用图仍是 v0.10.1 的真实文旅地图／课程旧图，未改图；首页图沿用 v0.11.2 的正式 release Web 实拍与 `?v=5` 缓存查询（首页视觉未变）。
 
 | 实拍 | 视口 | 官方状态与保留的设计 |
 | --- | --- | --- |
-| [`download-nanyang-hero-1440.png`](download-nanyang-hero-1440.png) | 1440×900 桌面 | 官方下载胶囊显示 live `v0.11.5`；保留大宋体双行标题、四扇真实应用界面窗、纸签「欢迎光临。」声波、花砖黄铜章、奶白磨砂 dock、三语切换。第一扇首页实拍沿用 v0.11.2 正式 release Web 构建在隔离测试档案下的夜色图（1280×800 原图）：左侧亮薄荷选中胶囊与圆角静息小票，右侧功能地图收进一张有主次的面板、三枚裸图标与课程焦点行；今日开口一句仍为「欢迎光临 / huān yíng guāng lín / Welcome!」。其余应用图与首页视觉保持原真实画面；缓存查询保持 `?v=5`。 |
-| [`download-nanyang-tickets-1440.png`](download-nanyang-tickets-1440.png) | 1440×900 桌面，滚动至下载章 | 最新正式版 v0.11.5 · 发布于 2026.12.29；Windows 63.9 MB / Android 260.9 MB / Web 离线包 78.6 MB 与真实文件名（均带 `0.11.5`）来自 GitHub API；当前 Windows 设备标识、Windows ZIP 81.5 MB 与展开的导出/在线入口一致。 |
+| [`download-nanyang-hero-1440.png`](download-nanyang-hero-1440.png) | 1440×900 桌面 | 官方下载胶囊显示 live `v0.11.6`；保留大宋体双行标题、四扇真实应用界面窗、纸签「欢迎光临。」声波、花砖黄铜章、奶白磨砂 dock、三语切换。第一扇首页实拍沿用 v0.11.2 正式 release Web 构建在隔离测试档案下的夜色图（1280×800 原图）：左侧亮薄荷选中胶囊与圆角静息小票，右侧功能地图收进一张有主次的面板、三枚裸图标与课程焦点行；今日开口一句仍为「欢迎光临 / huān yíng guāng lín / Welcome!」。其余应用图与首页视觉保持原真实画面；缓存查询保持 `?v=5`。 |
+| [`download-nanyang-tickets-1440.png`](download-nanyang-tickets-1440.png) | 1440×900 桌面，滚动至下载章 | 最新正式版 v0.11.6 · 发布于 2026.12.31；Windows 64.0 MB / Android 260.9 MB / Web 离线包 78.6 MB 与真实文件名（均带 `0.11.6`）来自 GitHub API；当前 Windows 设备标识、Windows ZIP 81.5 MB 与展开的导出/在线入口一致。 |
 | [`download-nanyang-mobile-390.png`](download-nanyang-mobile-390.png) | 390×844 手机 @2x（成图 780×1688） | 无独立预览标签；顶栏为旅语方印、中文／EN／BM、下载按钮；眉题内「正式版」小签，主标题、核心说明、主次 CTA、四扇窗与底部 dock 完整保留，无横向溢出。首页窗沿用同一张真实首页实拍（有主次路线面板、圆角小票与安静阿游），未改图。 |
 
 迁移初版的核心浏览器回归（真实鼠标／触摸、三语、API 阻挡、UA 识别）**38 / 38 通过，0 未处理控制台异常／失败本地资源**；换为「欢迎光临」真实音频后的专项回归 **13 / 13 通过**，刷新首页实拍时再次核对页面、字体、图片无错误且旧句不再出现在可见文本或替代文本。原核心回归覆盖内容包括：动态 Release 成功 → Latest；Windows/Android/其他设备（→ Web 在线）主 CTA 与收尾按设备指向正确；API 被阻断 → 保留已核验 v0.10.1 资产并改标「已知正式版」；真实音频可播、状态进度与结束复位；窗口大图打开／Esc 关闭并还焦点；中文、English、Bahasa Melayu 全部可见/aria/替代文本无缺键且模板令牌全部替换；滚动章节 dock 高亮与触屏播报均实测。服务端文件列表、`test/core/release_site_content_test.dart` 6/6、正式 Web 构建与 CI 会另外核对。

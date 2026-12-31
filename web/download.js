@@ -18,22 +18,22 @@
   };
   var ASSET_KEYS = ["windows", "windowsZip", "android", "web"];
   /*
-   * Last verified release: the exact files, sizes and date checked for v0.11.5.
+   * Last verified release: the exact files, sizes and date checked for v0.11.6.
    * The page is already useful without JavaScript (and if GitHub's API is rate
    * limited). The network lookup below replaces it when a newer formal release
    * exists. Never invent a version or leave a download pointing at an old asset
    * after a successful newer lookup.
    */
   var SNAPSHOT = {
-    version: "0.11.5",
-    versionLabel: "v0.11.5",
-    dateDisplay: "2026.12.29",
-    pageUrl: "https://github.com/Tsi-K/lvyu/releases/tag/v0.11.5",
+    version: "0.11.6",
+    versionLabel: "v0.11.6",
+    dateDisplay: "2026.12.31",
+    pageUrl: "https://github.com/Tsi-K/lvyu/releases/tag/v0.11.6",
     assets: {
-      windows: { name: "lvyu-windows-setup-0.11.5.exe", size: 63941331, url: "https://github.com/Tsi-K/lvyu/releases/download/v0.11.5/lvyu-windows-setup-0.11.5.exe" },
-      windowsZip: { name: "lvyu-windows-0.11.5.zip", size: 81515502, url: "https://github.com/Tsi-K/lvyu/releases/download/v0.11.5/lvyu-windows-0.11.5.zip" },
-      android: { name: "lvyu-android-0.11.5.apk", size: 260887255, url: "https://github.com/Tsi-K/lvyu/releases/download/v0.11.5/lvyu-android-0.11.5.apk" },
-      web: { name: "lvyu-web-0.11.5.zip", size: 78600892, url: "https://github.com/Tsi-K/lvyu/releases/download/v0.11.5/lvyu-web-0.11.5.zip" }
+      windows: { name: "lvyu-windows-setup-0.11.6.exe", size: 63951421, url: "https://github.com/Tsi-K/lvyu/releases/download/v0.11.6/lvyu-windows-setup-0.11.6.exe" },
+      windowsZip: { name: "lvyu-windows-0.11.6.zip", size: 81528158, url: "https://github.com/Tsi-K/lvyu/releases/download/v0.11.6/lvyu-windows-0.11.6.zip" },
+      android: { name: "lvyu-android-0.11.6.apk", size: 260936463, url: "https://github.com/Tsi-K/lvyu/releases/download/v0.11.6/lvyu-android-0.11.6.apk" },
+      web: { name: "lvyu-web-0.11.6.zip", size: 78606129, url: "https://github.com/Tsi-K/lvyu/releases/download/v0.11.6/lvyu-web-0.11.6.zip" }
     }
   };
   var releaseState = "checking"; // checking → latest (API success) | snapshot (API unavailable)
